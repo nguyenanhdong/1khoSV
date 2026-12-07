@@ -5,6 +5,9 @@
     var AM = window.AM = window.AM || {};
     AM.data = window.AM_DATA || {};
 
+    /** Kho vận / Lắp ráp không thấy giá: server đã lọc dữ liệu tiền, giao diện ẩn cột / ô tiền theo cờ này */
+    AM.canPrice = !!AM.data.canSeePrice;
+
     AM.money = function (t) {
         t = +t || 0;
         if (t >= 1e9) return (t / 1e9).toFixed(2) + 'tỷ';
@@ -262,7 +265,7 @@
 
     /** Link mở form sửa sản phẩm (tab mới) để khai báo linh kiện cấu thành */
     AM.bomLink = function (code) {
-        return AM.can('admin', 'sale', 'kt_congno')
+        return AM.can('admin', 'sale')
             ? ' · <a href="' + AM.esc(AM.url('products', { edit: code })) + '" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700">Khai báo ngay ↗</a>'
             : ' (Sản phẩm → Sửa → Linh kiện cấu thành)';
     };
@@ -701,8 +704,8 @@
     };
 
     /* ---------- Phiếu thu theo đơn: mỗi lần đại lý trả = 1 phiếu, không sửa/xoá, chỉ huỷ có lý do ---------- */
-    AM.canPay = function () { return AM.can('admin', 'sale', 'kt_congno'); };
-    AM.canVoidPay = function () { return AM.can('admin', 'kt_congno'); };
+    AM.canPay = function () { return AM.can('admin', 'sale'); };
+    AM.canVoidPay = function () { return AM.can('admin', 'sale'); };
 
     /** Ghi nhận một lần trả: nhập số tiền trả lần này, hệ thống tự tính còn nợ */
     AM.payForm = function (o, onSaved) {
@@ -785,6 +788,133 @@
         }).join('');
     };
 
+    /* ---------- Bước của Kho vận dùng chung (trang Đơn hàng + Việc của kho) ---------- */
+
+    AM.orderCustomer = function (o) {
+        if (o.type === 'assembly') return '🔩 Lắp ráp nhập kho';
+        return (o.customerType === 'retail' ? '👤 ' + (o.customer || '') : '🏪 ' + AM.shortDealer(o.customer || ''));
+    };
+
+    /** Kinh doanh / CEO bấm thay bước của kho → nhắc ghi rõ */
+    AM.onBehalfNote = function () {
+        return AM.data.role === 'delivery' ? '' : '<div class="am-behalf">📞 Bạn đang <b>xác nhận thay kho</b> (theo báo của kho). Lịch sử đơn sẽ ghi rõ việc này.</div>';
+    };
+
+    function shipImagesField() {
+        return '<div class="am-field am-field-full" data-field="images"><label>Ảnh gửi hàng (không bắt buộc, tối đa ' + (AM.data.shipImageMax || 2) + ' ảnh)</label>' +
+            '<div class="am-ship-imgs" data-ship-imgs></div>' +
+            '<label class="am-btn am-btn-sm am-ship-pick">📷 Chụp / chọn ảnh' +
+            '<input type="file" accept="image/jpeg,image/png" data-ship-file multiple style="display:none"></label>' +
+            '<div class="am-field-hint">Ảnh được nén tự động, mỗi ảnh lưu tối đa 2MB</div><div class="am-field-error"></div></div>';
+    }
+
+    /** Gửi nhà xe: Kho vận tự bấm (tên mình), Kinh doanh / CEO bấm thay thì chọn nhân viên kho đã đi gửi */
+    AM.shipForm = function (o, carriers, onSaved) {
+        var staff = AM.staffByRole('delivery'), isKho = AM.data.role === 'delivery';
+        if (!carriers.length) AM.toast('⚠ Chưa có nhà xe nào — vào mục Nhà xe để thêm', false);
+        AM.form.open({
+            title: '🚛 Gửi nhà xe — ' + o.id,
+            sub: AM.orderCustomer(o) + (o.customerAddress ? ' · ' + o.customerAddress : ''),
+            width: 560,
+            submitLabel: '🚛 Xác nhận đã gửi',
+            submitColor: '#f97316',
+            fields: [
+                { name: 'carrierId', label: 'Nhà xe', type: 'select', required: true, full: true, placeholder: '— Chọn nhà xe —',
+                  options: carriers.map(function (c) { return [c.id, c.name + (c.phone ? ' · ' + c.phone : '') + (c.address ? ' · ' + c.address : '')]; }) },
+                isKho ? { name: 'deliveryName', label: 'Nhân viên kho gửi hàng', readonly: true }
+                      : { name: 'delivery', label: 'Nhân viên kho đã gửi', type: 'select', required: true, placeholder: '— Chọn —', options: staff.map(function (n) { return [n, n]; }) },
+                { name: 'shipDate', label: 'Ngày gửi', type: 'date', required: true },
+                { name: 'imgs', type: 'html', html: shipImagesField() },
+                { name: 'note', label: 'Ghi chú', type: 'textarea', full: true, placeholder: 'Biển số xe, giờ xe chạy, số phiếu gửi...' }
+            ],
+            values: { shipDate: AM.isoToday(), deliveryName: AM.data.me ? AM.data.me.name : '', delivery: o.delivery || (staff.length === 1 ? staff[0] : ''),
+                      carrierId: carriers.length === 1 ? carriers[0].id : '' },
+            onChange: function (api) { api.preview(AM.onBehalfNote()); },
+            onSubmit: function (v) {
+                if ($('#am-generic-form-el [data-ship-imgs]').data('uploading')) {
+                    AM.toast('⏳ Ảnh đang tải lên, vui lòng đợi', false);
+                    return false;
+                }
+                var images = $('#am-generic-form-el [data-ship-imgs] [data-url]').map(function () { return $(this).attr('data-url'); }).get();
+                return AM.api('order.ship', { id: o.id, carrierId: v.carrierId, delivery: v.delivery || '', shipDate: v.shipDate, note: v.note, images: images }).done(onSaved);
+            }
+        });
+    };
+
+    $(document).on('change', '#am-generic-form-el [data-ship-file]', function () {
+        var files = Array.prototype.slice.call(this.files || []), $box = $('#am-generic-form-el [data-ship-imgs]');
+        var max = AM.data.shipImageMax || 2, room = max - $box.children().length;
+        this.value = '';
+        if (files.length > room) AM.toast('⚠ Tối đa ' + max + ' ảnh', false);
+        files.slice(0, Math.max(0, room)).forEach(function (file) {
+            var $item = $('<div class="am-ship-img"><div class="am-ship-img-loading">⏳</div></div>').appendTo($box);
+            $box.data('uploading', ($box.data('uploading') || 0) + 1);
+            var fd = new FormData();
+            fd.append('file', file);
+            $.ajax({ url: AM.data.shipUploadUrl, type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
+                .done(function (res) {
+                    if (res && res.status) {
+                        $item.attr('data-url', res.url).html('<img src="' + AM.esc(res.url) + '" alt=""><button type="button" data-ship-img-del title="Xoá ảnh">✕</button>' +
+                            '<span>' + (res.size / 1048576).toFixed(1) + 'MB</span>');
+                    } else {
+                        $item.remove();
+                        AM.toast('⚠ ' + ((res && res.message) || 'Upload ảnh lỗi'), false);
+                    }
+                })
+                .fail(function () { $item.remove(); AM.toast('⚠ Upload ảnh lỗi, vui lòng thử lại', false); })
+                .always(function () { $box.data('uploading', Math.max(0, ($box.data('uploading') || 1) - 1)); });
+        });
+    }).on('click', '#am-generic-form-el [data-ship-img-del]', function () {
+        $(this).closest('.am-ship-img').remove();
+    });
+
+    /** Khách đã nhận hàng → hoàn thành đơn (ghi nợ đại lý + hoa hồng: chỉ Kinh doanh / CEO thấy phần tiền) */
+    AM.receiveForm = function (o, onSaved) {
+        AM.form.open({
+            title: '✓ Khách đã nhận hàng — ' + o.id,
+            sub: AM.orderCustomer(o) + (o.carrier ? ' · gửi qua ' + o.carrier : ''),
+            width: 520,
+            submitLabel: '✓ Hoàn thành đơn',
+            submitColor: '#10b981',
+            fields: [
+                { name: 'receiver', label: 'Người nhận', placeholder: o.customerType === 'retail' ? o.customer : 'VD: Anh Hùng (chủ đại lý)' },
+                { name: 'receiverPhone', label: 'SĐT người nhận', type: 'tel' },
+                { name: 'receivedDate', label: 'Ngày nhận', type: 'date', required: true },
+                { name: 'note', label: 'Ghi chú', placeholder: 'Tình trạng hàng khi nhận...' }
+            ],
+            values: { receivedDate: AM.isoToday() },
+            onChange: function (api) {
+                if (o.type !== 'new' || !AM.canPrice) { api.preview(''); return; }
+                var html = '<div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:12px;color:#374151;line-height:1.8"><div class="am-label" style="margin-bottom:2px">KHI HOÀN THÀNH SẼ GHI NHẬN</div>';
+                if (o.customerType === 'dealer') {
+                    var dealer = AM.dealer(o.dealerId), debt = Math.max(0, (o.total || 0) - (o.paid || 0));
+                    html += '💰 Ghi nợ ' + AM.money(debt) +
+                        (dealer ? ' · công nợ ' + AM.esc(AM.shortDealer(dealer.name)) + ': <b>' + AM.money(dealer.debt) + '</b> → <b style="color:#ef4444">' + AM.money(dealer.debt + debt) + '</b>' : '') + '<br>';
+                }
+                html += '👔 Hoa hồng Sale ' + AM.esc(o.sale || '') + ' (' + (AM.data.commission || {}).sale + '%) · 📦 kho gửi hàng ' + AM.esc(o.delivery || '') + ' (' + (AM.data.commission || {}).delivery + '%)</div>';
+                api.preview(html);
+            },
+            validate: function (v) { return v.receiverPhone && !AM.isPhone(v.receiverPhone) ? { receiverPhone: 'Số điện thoại không hợp lệ' } : {}; },
+            onSubmit: function (v) { return AM.api('order.receive', $.extend({ id: o.id }, v)).done(onSaved); }
+        });
+    };
+
+    /** Lịch sử thao tác của đơn (ai làm, lúc nào, ghi chú "xác nhận thay kho") */
+    AM.orderLogsHtml = function (o) {
+        var list = (o.logs || []).concat(o.payLogs || []).sort(function (a, b) {
+            var ka = (a.at || '').replace(/^(\d+)\/(\d+)\/(\d+)/, '$3$2$1'), kb = (b.at || '').replace(/^(\d+)\/(\d+)\/(\d+)/, '$3$2$1');
+            return ka < kb ? 1 : ka > kb ? -1 : 0;
+        });
+        if (!list.length) return '';
+        var flow = (AM.data.orderFlows || {})[o.type] || {}, status = AM.data.orderStatus || {};
+        return '<div class="am-label" style="margin:0 0 6px">LỊCH SỬ XỬ LÝ</div><div class="am-logs">' + list.map(function (l) {
+            var label = l.changed ? (flow[l.status] || (status[l.status] || {}).label || l.status) : 'Thanh toán';
+            var behalf = /xác nhận thay kho/.test(l.note || '');
+            return '<div class="am-log' + (behalf ? ' behalf' : '') + '"><div><b>' + AM.esc(label) + '</b> · ' + AM.esc(l.by || '—') + '<span>' + AM.esc(l.at || '') + '</span></div>' +
+                (l.note ? '<div class="am-log-note">' + (behalf ? '📞 ' : '') + AM.esc(l.note) + '</div>' : '') + '</div>';
+        }).join('') + '</div>';
+    };
+
     AM.confirm = function (opts) {
         var $m = ensureModal('am-confirm');
         $m.find('.am-modal-dialog').css('width', (opts.width || 440) + 'px').html(
@@ -806,6 +936,10 @@
         $(document).on('click', '[data-action="close-modal"]', AM.closeModals)
             .on('mousedown', '.am-modal', function (e) { if (e.target === this) AM.closeModals(); })
             .on('keydown', function (e) { if (e.key === 'Escape') AM.closeModals(); });
+
+        // Mobile: menu trượt
+        $(document).on('click', '[data-action="nav-toggle"]', function () { $('body').toggleClass('am-nav-open'); })
+            .on('click', '.am-nav-backdrop', function () { $('body').removeClass('am-nav-open'); });
 
         $('#am-role-select').on('change', function () {
             var url = new URL(window.location.href);

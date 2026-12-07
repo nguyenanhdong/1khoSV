@@ -93,7 +93,7 @@
     function renderRows() {
         var list = visibleOrders();
         if (!list.length) {
-            $('#am-order-rows').html('<tr><td colspan="9" class="am-empty" style="padding:30px">Không có đơn hàng phù hợp</td></tr>');
+            $('#am-order-rows').html('<tr><td colspan="' + (AM.canPrice ? 9 : 8) + '" class="am-empty" style="padding:30px">Không có đơn hàng phù hợp</td></tr>');
             return;
         }
         $('#am-order-rows').html(list.map(function (o, i) {
@@ -106,8 +106,8 @@
                 '<div style="font-size:10px;color:#9ca3af">' + AM.esc(o.customerPhone || '') + '</div></td>' +
                 '<td style="font-size:12px;max-width:200px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + AM.esc(o.product) + '</div></td>' +
                 '<td style="text-align:center;font-weight:700">' + o.qty + '</td>' +
-                '<td><span style="font-weight:700;color:#059669">' + (o.total > 0 ? AM.money(o.total) : '—') + '</span>' +
-                (b ? '<div style="margin-top:2px">' + AM.badge(b.label, b.color, b.bg, 9) + '</div>' : '') + '</td>' +
+                (AM.canPrice ? '<td><span style="font-weight:700;color:#059669">' + (o.total > 0 ? AM.money(o.total) : '—') + '</span>' +
+                (b ? '<div style="margin-top:2px">' + AM.badge(b.label, b.color, b.bg, 9) + '</div>' : '') + '</td>' : '') +
                 '<td style="font-size:12px">' + AM.esc(AM.lastWord(o.sale || '')) + '</td>' +
                 '<td style="font-size:11px;color:#6b7280">' + AM.esc(o.date || '') + '</td>' +
                 '<td>' + statusBadge(o) + '</td></tr>';
@@ -123,16 +123,18 @@
         var add = function (roles, key, label, bg, color) {
             if (roles.indexOf(AM.data.role) >= 0) a.push({ key: key, label: label, bg: bg, color: color });
         };
+        // Bước chân tay của Kho vận: kho tự bấm trên điện thoại, Kinh doanh / CEO bấm thay khi kho báo miệng
+        var KHO = ['admin', 'sale', 'delivery'];
         switch (o.status) {
             case 'pending':
                 add(['admin', 'sale'], 'approve', '✓ Duyệt đơn', '#059669');
                 break;
             case 'confirmed':
-                add(['admin', 'kt_congno'], 'export', o.type === 'new' ? '📤 Xuất kho' : '📤 Xuất linh kiện', '#3b82f6');
+                add(KHO, 'export', o.type === 'new' ? '📤 Đã xuất kho' : '📤 Đã xuất linh kiện', '#3b82f6');
                 break;
             case 'exported':
                 if (o.type === 'assembly') add(['admin', 'assembly'], 'partsReceive', '📥 Nhận linh kiện', '#0891b2');
-                else add(['admin', 'delivery'], 'ship', '🚛 Gửi nhà xe', '#f97316');
+                else add(KHO, 'ship', '🚛 Đã gửi nhà xe', '#f97316');
                 break;
             case 'received':
                 add(['admin', 'assembly'], 'start', '▶ Bắt đầu lắp ráp', '#0ea5e9');
@@ -141,10 +143,10 @@
                 add(['admin', 'assembly'], 'finish', '✓ Lắp ráp xong', '#8b5cf6');
                 break;
             case 'assembled':
-                add(['admin', 'kt_congno'], 'stock', '📦 Nhập kho máy thành phẩm', '#059669');
+                add(KHO, 'stock', '📦 Đã nhập kho thành phẩm', '#059669');
                 break;
             case 'shipping':
-                add(['admin', 'delivery', 'sale'], 'receive', '✓ Xác nhận khách đã nhận', '#10b981');
+                add(KHO, 'receive', '✓ Khách đã nhận hàng', '#10b981');
                 break;
         }
         if ((o.status === 'pending' || o.status === 'confirmed') && AM.can('admin', 'sale')) {
@@ -156,9 +158,9 @@
     /** Người đang chờ xử lý bước tiếp theo (gợi ý cho vai trò không có nút) */
     function waitingFor(o) {
         return {
-            pending: 'Kinh doanh duyệt đơn', confirmed: 'Kế toán công nợ ' + (o.type === 'new' ? 'xuất kho' : 'xuất linh kiện'),
-            exported: o.type === 'assembly' ? 'Bộ phận lắp ráp nhận linh kiện' : 'Nhân viên giao hàng gửi nhà xe',
-            received: 'Bộ phận lắp ráp bắt đầu lắp', assembling: 'Bộ phận lắp ráp hoàn tất', assembled: 'Kế toán công nợ nhập kho',
+            pending: 'Kinh doanh duyệt đơn', confirmed: 'Kho vận ' + (o.type === 'new' ? 'xuất kho' : 'xuất linh kiện'),
+            exported: o.type === 'assembly' ? 'Bộ phận lắp ráp nhận linh kiện' : 'Kho vận gửi nhà xe',
+            received: 'Bộ phận lắp ráp bắt đầu lắp', assembling: 'Bộ phận lắp ráp hoàn tất', assembled: 'Kho vận nhập kho thành phẩm',
             shipping: 'Xác nhận khách đã nhận hàng'
         }[o.status] || '';
     }
@@ -200,20 +202,20 @@
             o.items.map(function (i) {
                 return '<tr><td>' + (i.kind === 'part' ? '🔩 ' : '') + AM.esc(i.name) + '<div class="am-mini-sub">' + AM.esc(i.productId) + (i.kind === 'part' ? ' · linh kiện' : '') + '</div></td>' +
                     '<td class="r">× ' + i.qty + ' ' + AM.esc(i.unit) + '</td>' +
-                    (o.type === 'new' ? '<td class="r">' + AM.money(i.price) + (i.discountAmount ? '<div class="am-mini-sub" style="color:#c2410c">CK ' +
+                    (o.type === 'new' && AM.canPrice ? '<td class="r">' + AM.money(i.price) + (i.discountAmount ? '<div class="am-mini-sub" style="color:#c2410c">CK ' +
                         (i.discountType === 'percent' ? i.discountValue + '% = ' : '') + '−' + AM.money(i.discountAmount) + '</div>' : '') +
                         '</td><td class="r b">' + AM.money(i.total) + '</td>' : '') + '</tr>';
             }).join('');
-        if (o.type === 'new' && o.discountAmount) {
+        if (o.type === 'new' && AM.canPrice && o.discountAmount) {
             html += '<tr><td colspan="3">Tạm tính</td><td class="r">' + AM.money(o.subtotal) + '</td></tr>' +
                 '<tr><td colspan="3" style="color:#c2410c">Chiết khấu cuối đơn' + (o.discountType === 'percent' ? ' (' + o.discountValue + '%)' : '') + '</td>' +
                 '<td class="r" style="color:#c2410c">−' + AM.money(o.discountAmount) + '</td></tr>';
         }
-        if (o.type === 'new') html += '<tr class="tot"><td colspan="3">Tổng giá trị đơn</td><td class="r b" style="color:#059669">' + AM.money(o.total) + '</td></tr>';
+        if (o.type === 'new' && AM.canPrice) html += '<tr class="tot"><td colspan="3">Tổng giá trị đơn</td><td class="r b" style="color:#059669">' + AM.money(o.total) + '</td></tr>';
         html += '</table>';
         if (o.type === 'assembly' && o.parts.length) {
             var planned = o.status === 'pending' || o.status === 'confirmed';
-            html += '<div class="am-label" style="margin:10px 0 6px">' + (planned ? 'LINH KIỆN DỰ KIẾN (CHƯA XUẤT)' : 'LINH KIỆN ĐÃ XUẤT') + ' · ' + AM.money(o.cost) + '</div><table class="am-mini-table">' +
+            html += '<div class="am-label" style="margin:10px 0 6px">' + (planned ? 'LINH KIỆN DỰ KIẾN (CHƯA XUẤT)' : 'LINH KIỆN ĐÃ XUẤT') + (AM.canPrice ? ' · ' + AM.money(o.cost) : '') + '</div><table class="am-mini-table">' +
                 o.parts.map(function (p) {
                     return '<tr><td>' + AM.esc(p.name) + '</td><td class="r">× ' + p.qtyTotal + ' ' + AM.esc(p.unit || '') + '</td><td class="r">' + (p.picked ? '✓ đã nhận' : '') + '</td></tr>';
                 }).join('') + '</table>';
@@ -235,7 +237,7 @@
             ['📤 Phiếu xuất', o.exportCode], ['📥 Phiếu nhập', o.importCode],
             ['🔩 Thợ lắp', o.type === 'assembly' ? o.assembler : ''],
             ['🚛 Nhà xe', o.carrier ? o.carrier + (o.carrierPhone ? ' · ' + o.carrierPhone : '') : ''],
-            ['🚚 NV giao hàng', o.delivery], ['🔢 Serial', (o.serials || []).join(', ')],
+            ['📦 Kho gửi hàng', o.delivery], ['🔢 Serial', (o.serials || []).join(', ')],
             ['👤 Người nhận', o.receiver ? o.receiver + (o.receiverPhone ? ' · ' + o.receiverPhone : '') : ''],
             ['🛡 Khiếu nại', o.warrantyRef], ['📝 Ghi chú', o.note], ['🚛 Ghi chú gửi', o.deliveryNote], ['🔧 Ghi chú lắp', o.assemblyNote]
         ].filter(function (r) { return r[1]; });
@@ -252,7 +254,7 @@
     }
 
     function renderDebtBox(o) {
-        if (o.type !== 'new' || o.customerType !== 'dealer' || o.status === 'cancelled') return '';
+        if (!AM.canPrice || o.type !== 'new' || o.customerType !== 'dealer' || o.status === 'cancelled') return '';
         var paid = o.paid || 0, debt = Math.max(0, o.total - paid), times = (o.payments || []).filter(function (p) { return !p.voided; }).length;
         var state = debt <= 0 ? ['✓ Đã thanh toán đủ', '#059669', '#d1fae5'] : paid > 0 ? ['Còn nợ ' + AM.money(debt), '#b45309', '#fef3c7'] : ['Chưa trả', '#ef4444', '#fee2e2'];
         return '<div style="background:#fff;border:1.5px solid ' + (debt > 0 ? '#fecaca' : '#bbf7d0') + ';border-radius:10px;padding:8px 12px;margin-bottom:12px">' +
@@ -290,7 +292,7 @@
             '<div style="display:flex;gap:4px;align-items:center">' + typeBadge(o.type) + statusBadge(o) +
             '<button type="button" class="am-btn am-btn-sm" data-action="close-detail" style="background:#f1f5f9;color:#374151">✕</button></div></div></div>' +
             '<div style="flex:1;overflow:auto;padding:14px 16px">' + customer + linesTable(o) + '<div style="height:12px"></div>' +
-            renderDebtBox(o) + factsHtml(o) + renderSteps(o) + '</div>' +
+            renderDebtBox(o) + factsHtml(o) + renderSteps(o) + AM.orderLogsHtml(o) + '</div>' +
             (buttons ? '<div style="padding:12px 16px;border-top:1px solid #f3f4f6;display:flex;gap:7px;flex-wrap:wrap">' + buttons + '</div>' : '')
         ).removeClass('am-hidden');
     }
@@ -619,7 +621,7 @@
         var plannedDebt = o.debtMode ? o.debt : o.total;
         AM.form.open({
             title: '✓ Duyệt ' + ((TYPES[o.type] || {}).label || 'đơn').toLowerCase() + ' ' + o.id,
-            sub: customerLine(o) + (isNew ? ' · ' + AM.money(o.total) : ''),
+            sub: customerLine(o) + (isNew && AM.canPrice ? ' · ' + AM.money(o.total) : ''),
             width: 520,
             submitLabel: '✓ Duyệt đơn',
             submitColor: '#059669',
@@ -633,7 +635,7 @@
             values: { invoiceDate: AM.isoToday(), note: o.note || '' },
             onChange: function (api) {
                 api.preview((dealer && isNew ? creditBox(dealer, plannedDebt) : '') +
-                    '<div style="font-size:11px;color:#6b7280;margin-top:8px">Sau khi duyệt, đơn chuyển cho <b>Kế toán công nợ</b> ' + (o.type === 'new' ? 'xuất kho.' : 'xuất linh kiện.') + '</div>');
+                    '<div style="font-size:11px;color:#6b7280;margin-top:8px">Sau khi duyệt, đơn hiện ở mục <b>Việc của kho</b> để Kho vận ' + (o.type === 'new' ? 'xuất kho.' : 'xuất linh kiện.') + '</div>');
             },
             validate: function (v) {
                 return v.invoiceNo && !/^[A-Za-z0-9\/-]{3,20}$/.test(v.invoiceNo) ? { invoiceNo: 'Số hoá đơn 3–20 ký tự, chỉ gồm chữ, số, / -' } : {};
@@ -660,9 +662,10 @@
             title: (o.type === 'new' ? '📤 Xuất kho — ' : '📤 Xuất linh kiện — ') + o.id,
             sub: customerLine(o),
             width: 620,
-            submitLabel: '📤 Xuất kho',
+            submitLabel: '📤 Xác nhận đã xuất',
             submitColor: '#3b82f6',
             fields: [
+                { name: 'behalf', type: 'html', html: AM.onBehalfNote() },
                 { name: 'exportDate', label: 'Ngày xuất', type: 'date', required: true },
                 { name: 'list', type: 'html', html: assembly
                     ? '<div class="am-field am-field-full" data-field="parts"><label>Linh kiện xuất cho đội lắp ráp <span class="am-req">*</span></label>' +
@@ -716,100 +719,9 @@
         return out;
     }
 
-    function imagesField() {
-        return '<div class="am-field am-field-full" data-field="images"><label>Ảnh gửi hàng (không bắt buộc, tối đa ' + (AM.data.shipImageMax || 2) + ' ảnh)</label>' +
-            '<div class="am-ship-imgs" data-ship-imgs></div>' +
-            '<label class="am-btn am-btn-sm" style="display:inline-block;cursor:pointer;margin-top:6px;background:#f1f5f9;color:#0f2027">📷 Chọn ảnh' +
-            '<input type="file" accept="image/jpeg,image/png" data-ship-file multiple style="display:none"></label>' +
-            '<div class="am-field-hint">Ảnh được nén tự động, mỗi ảnh lưu tối đa 2MB</div><div class="am-field-error"></div></div>';
-    }
+    function openShip(o) { AM.shipForm(o, carriers, function (data) { applyOrder(data); render(); }); }
 
-    function openShip(o) {
-        var drivers = AM.staffByRole('delivery'), isDriver = AM.data.role === 'delivery';
-        if (!carriers.length) AM.toast('⚠ Chưa có nhà xe nào — vào mục Nhà xe để thêm', false);
-        AM.form.open({
-            title: '🚛 Gửi nhà xe — ' + o.id,
-            sub: customerLine(o) + (o.customerAddress ? ' · ' + o.customerAddress : ''),
-            width: 560,
-            submitLabel: '🚛 Xác nhận đã gửi',
-            submitColor: '#f97316',
-            fields: [
-                { name: 'carrierId', label: 'Nhà xe', type: 'select', required: true, full: true, placeholder: '— Chọn nhà xe —',
-                  options: carriers.map(function (c) { return [c.id, c.name + (c.phone ? ' · ' + c.phone : '') + (c.address ? ' · ' + c.address : '')]; }) },
-                isDriver ? { name: 'deliveryName', label: 'Nhân viên giao hàng', readonly: true }
-                         : { name: 'delivery', label: 'Nhân viên giao hàng', type: 'select', required: true, placeholder: '— Chọn —', options: drivers.map(function (n) { return [n, n]; }) },
-                { name: 'shipDate', label: 'Ngày gửi', type: 'date', required: true },
-                { name: 'imgs', type: 'html', html: imagesField() },
-                { name: 'note', label: 'Ghi chú', type: 'textarea', full: true, placeholder: 'Biển số xe, giờ xe chạy, số phiếu gửi...' }
-            ],
-            values: { shipDate: AM.isoToday(), deliveryName: AM.data.me ? AM.data.me.name : '', delivery: o.delivery || '' },
-            onSubmit: function (v) {
-                if ($('#am-generic-form-el [data-ship-imgs]').data('uploading')) {
-                    AM.toast('⏳ Ảnh đang tải lên, vui lòng đợi', false);
-                    return false;
-                }
-                var images = $('#am-generic-form-el [data-ship-imgs] [data-url]').map(function () { return $(this).attr('data-url'); }).get();
-                return run('order.ship', o, { carrierId: v.carrierId, delivery: v.delivery || '', shipDate: v.shipDate, note: v.note, images: images });
-            }
-        });
-    }
-
-    $(document).on('change', '#am-generic-form-el [data-ship-file]', function () {
-        var files = Array.prototype.slice.call(this.files || []), $box = $('#am-generic-form-el [data-ship-imgs]');
-        var max = AM.data.shipImageMax || 2, room = max - $box.children().length;
-        this.value = '';
-        if (files.length > room) AM.toast('⚠ Tối đa ' + max + ' ảnh', false);
-        files.slice(0, Math.max(0, room)).forEach(function (file) {
-            var $item = $('<div class="am-ship-img"><div class="am-ship-img-loading">⏳</div></div>').appendTo($box);
-            $box.data('uploading', ($box.data('uploading') || 0) + 1);
-            var fd = new FormData();
-            fd.append('file', file);
-            $.ajax({ url: AM.data.shipUploadUrl, type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
-                .done(function (res) {
-                    if (res && res.status) {
-                        $item.attr('data-url', res.url).html('<img src="' + AM.esc(res.url) + '" alt=""><button type="button" data-ship-img-del title="Xoá ảnh">✕</button>' +
-                            '<span>' + (res.size / 1048576).toFixed(1) + 'MB</span>');
-                    } else {
-                        $item.remove();
-                        AM.toast('⚠ ' + ((res && res.message) || 'Upload ảnh lỗi'), false);
-                    }
-                })
-                .fail(function () { $item.remove(); AM.toast('⚠ Upload ảnh lỗi, vui lòng thử lại', false); })
-                .always(function () { $box.data('uploading', Math.max(0, ($box.data('uploading') || 1) - 1)); });
-        });
-    }).on('click', '#am-generic-form-el [data-ship-img-del]', function () {
-        $(this).closest('.am-ship-img').remove();
-    });
-
-    function openReceive(o) {
-        AM.form.open({
-            title: '✓ Khách đã nhận hàng — ' + o.id,
-            sub: customerLine(o) + (o.carrier ? ' · gửi qua ' + o.carrier : ''),
-            width: 520,
-            submitLabel: '✓ Hoàn thành đơn',
-            submitColor: '#10b981',
-            fields: [
-                { name: 'receiver', label: 'Người nhận', placeholder: o.customerType === 'retail' ? o.customer : 'VD: Anh Hùng (chủ đại lý)' },
-                { name: 'receiverPhone', label: 'SĐT người nhận', type: 'tel' },
-                { name: 'receivedDate', label: 'Ngày nhận', type: 'date', required: true },
-                { name: 'note', label: 'Ghi chú', placeholder: 'Tình trạng hàng khi nhận...' }
-            ],
-            values: { receivedDate: AM.isoToday() },
-            onChange: function (api) {
-                if (o.type !== 'new') { api.preview(''); return; }
-                var html = '<div style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:12px;color:#374151;line-height:1.8"><div class="am-label" style="margin-bottom:2px">KHI HOÀN THÀNH SẼ GHI NHẬN</div>';
-                if (o.customerType === 'dealer') {
-                    var dealer = AM.dealer(o.dealerId), debt = !o.debtMode || o.debtMode === 'full' ? o.total : o.debt;
-                    html += '💰 Ghi nợ ' + AM.money(debt) + ' (' + AM.esc((AM.data.debtModes || {})[o.debtMode || 'full'] || '') + ')' +
-                        (dealer ? ' · công nợ ' + AM.esc(AM.shortDealer(dealer.name)) + ': <b>' + AM.money(dealer.debt) + '</b> → <b style="color:#ef4444">' + AM.money(dealer.debt + debt) + '</b>' : '') + '<br>';
-                }
-                html += '👔 Hoa hồng Sale ' + AM.esc(o.sale || '') + ' (' + (AM.data.commission || {}).sale + '%) · 🚚 giao hàng ' + AM.esc(o.delivery || '') + ' (' + (AM.data.commission || {}).delivery + '%)</div>';
-                api.preview(html);
-            },
-            validate: function (v) { return v.receiverPhone && !AM.isPhone(v.receiverPhone) ? { receiverPhone: 'Số điện thoại không hợp lệ' } : {}; },
-            onSubmit: function (v) { return run('order.receive', o, v); }
-        });
-    }
+    function openReceive(o) { AM.receiveForm(o, function (data) { applyOrder(data); render(); }); }
 
     function openCancel(o) {
         AM.form.open({
@@ -835,10 +747,10 @@
         approve: openApprove, export: openExport, ship: openShip, receive: openReceive, cancel: openCancel,
         partsReceive: function (o) { confirmStep(o, 'order.partsReceive', '📥 Nhận linh kiện — ' + o.id, 'Xác nhận đã nhận đủ ' + o.parts.length + ' loại linh kiện từ kho.', 'Đã nhận đủ', '#0891b2'); },
         start: function (o) { confirmStep(o, 'order.start', '▶ Bắt đầu lắp ráp — ' + o.id, 'Hệ thống ghi giờ bắt đầu để CEO theo dõi thời gian lắp ráp.', 'Bắt đầu', '#0ea5e9'); },
-        finish: function (o) { confirmStep(o, 'order.finish', '✓ Lắp ráp xong — ' + o.id, 'Ghi giờ hoàn thành và chuyển cho Kế toán công nợ nhập kho.', 'Đã lắp xong', '#8b5cf6'); },
+        finish: function (o) { confirmStep(o, 'order.finish', '✓ Lắp ráp xong — ' + o.id, 'Ghi giờ hoàn thành và chuyển cho Kho vận nhập kho.', 'Đã lắp xong', '#8b5cf6'); },
         stock: function (o) {
             confirmStep(o, 'order.stock', '📦 Nhập kho — ' + o.id, 'Nhập ' + o.items.map(function (i) { return AM.esc(i.name) + ' × ' + i.qty; }).join(', ') +
-                ' vào kho thành phẩm (giá vốn = chi phí linh kiện ' + AM.money(o.cost) + ').', 'Nhập kho', '#059669');
+                ' vào kho thành phẩm' + (AM.canPrice ? ' (giá vốn = chi phí linh kiện ' + AM.money(o.cost) + ')' : '') + '.' + AM.onBehalfNote(), 'Đã nhập kho', '#059669');
         }
     };
 

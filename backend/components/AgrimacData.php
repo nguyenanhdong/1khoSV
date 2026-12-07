@@ -10,6 +10,7 @@ class AgrimacData
 {
     const MENU = [
         'dashboard'  => ['icon' => '📊', 'label' => 'Tổng quan'],
+        'warehouse'  => ['icon' => '📦', 'label' => 'Việc của kho'],
         'crm'        => ['icon' => '💬', 'label' => 'CRM / Pipeline'],
         'orders'     => ['icon' => '📋', 'label' => 'Đơn hàng'],
         'assembly'   => ['icon' => '🔩', 'label' => 'Bộ phận lắp ráp'],
@@ -34,24 +35,43 @@ class AgrimacData
     ];
 
     /**
-     * 5 vai trò. Kinh doanh = Sale + KT bán hàng cũ (chăm sóc khách, bán hàng, tạo & duyệt đơn);
-     * Kế toán công nợ = KT công nợ + KT xuất kho cũ (xuất kho, nhập kho, công nợ, hoa hồng).
+     * 3 bộ phận + CEO (2026-12-07):
+     * - Kinh doanh (sale): bán hàng, tạo/duyệt đơn, công nợ đại lý & nhà cung cấp, nhập số liệu kho (phiếu nhập/xuất),
+     *   ra lệnh xuất kho; được "xác nhận thay" các bước của kho khi kho báo miệng.
+     * - Kho vận (delivery — giữ mã cũ để không đổi RBAC/hoa hồng): làm chân tay, chỉ bấm xác nhận trên điện thoại
+     *   (đã xuất kho, đã gửi nhà xe, khách đã nhận, đã nhập thành phẩm); không thấy giá.
+     * - Lắp ráp (assembly): nhận linh kiện, lắp, báo xong; không thấy giá.
+     * Vai trò "Kế toán công nợ" (kt_congno) đã gộp vào Kinh doanh — xem docs/agrimac/production_departments_2026-12-07.sql.
      */
     const ROLES = [
-        'admin'     => ['label' => 'CEO / Quản lý',       'color' => '#ef4444', 'icon' => '👑'],
-        'sale'      => ['label' => 'Kinh doanh (Sales)',  'color' => '#8b5cf6', 'icon' => '👔'],
-        'kt_congno' => ['label' => 'Kế toán công nợ',     'color' => '#f97316', 'icon' => '💰'],
-        'assembly'  => ['label' => 'Bộ phận lắp ráp',     'color' => '#0ea5e9', 'icon' => '🔩'],
-        'delivery'  => ['label' => 'Nhân viên giao hàng', 'color' => '#10b981', 'icon' => '🚚'],
+        'admin'    => ['label' => 'CEO / Quản lý', 'color' => '#ef4444', 'icon' => '👑'],
+        'sale'     => ['label' => 'Kinh doanh',    'color' => '#8b5cf6', 'icon' => '👔'],
+        'delivery' => ['label' => 'Kho vận',       'color' => '#10b981', 'icon' => '📦'],
+        'assembly' => ['label' => 'Lắp ráp',       'color' => '#0ea5e9', 'icon' => '🔩'],
     ];
 
+    /** Trang đầu tiên trong danh sách là trang chủ của vai trò (sau đăng nhập / khi vào trang không được phép). */
     const ROLE_ACCESS = [
-        'admin'     => 'all',
-        'sale'      => ['dashboard', 'crm', 'orders', 'products', 'dealers', 'warranty'],
-        'kt_congno' => ['dashboard', 'orders', 'assembly', 'inventory', 'products', 'suppliers', 'dealers', 'carriers', 'accounting'],
-        'assembly'  => ['dashboard', 'assembly', 'inventory'],
-        'delivery'  => ['dashboard', 'orders', 'carriers'],
+        'admin'    => 'all',
+        'sale'     => ['dashboard', 'crm', 'orders', 'assembly', 'products', 'inventory', 'dealers', 'warranty', 'suppliers', 'carriers', 'accounting'],
+        'delivery' => ['warehouse', 'orders', 'inventory', 'carriers'],
+        'assembly' => ['assembly', 'inventory'],
     ];
+
+    /** Vai trò được xem giá bán, giá vốn, giá trị đơn, công nợ. Vai trò khác bị lọc bỏ ở server (AgrimacRepo::hidePrices). */
+    const PRICE_ROLES = ['admin', 'sale'];
+
+    public static function canSeePrice($role)
+    {
+        return in_array($role, self::PRICE_ROLES, true);
+    }
+
+    /** Trang chủ của vai trò */
+    public static function homePage($role)
+    {
+        $access = self::ROLE_ACCESS[$role] ?? [];
+        return $access === 'all' ? 'dashboard' : ($access[0] ?? 'dashboard');
+    }
 
     /* ---------------- Đơn hàng: 3 loại, mỗi loại một luồng trạng thái ---------------- */
 
@@ -177,7 +197,7 @@ class AgrimacData
 
     /** Module hiển thị trong ma trận phân quyền ở trang Tài khoản. */
     const PERMISSION_MODULES = [
-        'crm' => 'CRM', 'orders' => 'Đơn hàng', 'assembly' => 'Lắp ráp', 'products' => 'Sản phẩm', 'inventory' => 'Kho',
+        'warehouse' => 'Việc của kho', 'crm' => 'CRM', 'orders' => 'Đơn hàng', 'assembly' => 'Lắp ráp', 'products' => 'Sản phẩm', 'inventory' => 'Kho',
         'dealers' => 'Đại lý', 'warranty' => 'Bảo hành', 'suppliers' => 'NCC', 'carriers' => 'Nhà xe',
         'accounting' => 'Kế toán', 'reports' => 'Báo cáo', 'users' => 'Tài khoản',
     ];

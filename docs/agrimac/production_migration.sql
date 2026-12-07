@@ -18,6 +18,7 @@
 -- Nguồn hàng không bắt buộc + chiết khấu đơn 25/10/2026: chạy thêm production_product_2026-10-25.sql (sau file luồng đơn).
 -- Đơn bán có dòng linh kiện 05/11/2026: chạy thêm production_stock_2026-11-05.sql (sau file 25/10).
 -- Phiếu thu theo đơn 05/11/2026: chạy thêm production_payment_2026-11-05.sql (sau file production_stock).
+-- 3 bộ phận + công nợ NCC + phiếu trả NCC nhiều dòng 07/12/2026: chạy thêm production_departments_2026-12-07.sql (sau file production_payment).
 -- KHÔNG gồm dữ liệu demo (đại lý, đơn, NCC, linh kiện, nhân viên mẫu của lệnh `php yii agrimac-seed`) — không chạy seed trên production.
 -- =====================================================================
 

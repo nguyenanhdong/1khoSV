@@ -99,8 +99,8 @@
         if (o.status === 'exported' && AM.can('admin', 'assembly')) action = ['partsReceive', '📥 Nhận linh kiện', '#0891b2'];
         else if (o.status === 'received' && AM.can('admin', 'assembly')) action = ['start', '▶ Bắt đầu lắp ráp', '#0ea5e9'];
         else if (o.status === 'assembling' && AM.can('admin', 'assembly')) action = ['finish', '✓ Lắp ráp xong', '#8b5cf6'];
-        else if (o.status === 'assembled' && AM.can('admin', 'kt_congno')) action = ['stock', '📦 Nhập kho máy thành phẩm', '#059669'];
-        var waiting = { exported: 'Bộ phận lắp ráp nhận linh kiện', received: 'Bộ phận lắp ráp bắt đầu', assembling: 'Bộ phận lắp ráp hoàn tất', assembled: 'Kế toán công nợ nhập kho' }[o.status];
+        else if (o.status === 'assembled' && AM.can('admin', 'sale', 'delivery')) action = ['stock', '📦 Đã nhập kho thành phẩm', '#059669'];
+        var waiting = { exported: 'Bộ phận lắp ráp nhận linh kiện', received: 'Bộ phận lắp ráp bắt đầu', assembling: 'Bộ phận lắp ráp hoàn tất', assembled: 'Kho vận nhập kho thành phẩm' }[o.status];
 
         $d.html('<div class="am-card" style="flex:1;display:flex;flex-direction:column;overflow:hidden">' +
             '<div style="padding:16px 18px;border-bottom:1px solid #f3f4f6;display:flex;justify-content:space-between;align-items:center">' +
@@ -139,8 +139,8 @@
     var CONFIRM = {
         partsReceive: ['📥 Nhận linh kiện', 'Xác nhận đã nhận đủ linh kiện từ kho cho đơn này.', 'Đã nhận đủ', '#0891b2'],
         start: ['▶ Bắt đầu lắp ráp', 'Hệ thống bắt đầu tính giờ lắp ráp.', 'Bắt đầu', '#0ea5e9'],
-        finish: ['✓ Lắp ráp xong', 'Dừng tính giờ và chuyển cho Kế toán công nợ nhập kho.', 'Đã lắp xong', '#8b5cf6'],
-        stock: ['📦 Nhập kho', 'Nhập máy thành phẩm vào kho để bán.', 'Nhập kho', '#059669']
+        finish: ['✓ Lắp ráp xong', 'Dừng tính giờ và chuyển cho Kho vận nhập kho.', 'Đã lắp xong', '#8b5cf6'],
+        stock: ['📦 Nhập kho', 'Xác nhận máy thành phẩm đã vào kho để bán.', 'Đã nhập kho', '#059669']
     };
     var OPS = { partsReceive: 'order.partsReceive', start: 'order.start', finish: 'order.finish', stock: 'order.stock' };
 
@@ -167,6 +167,8 @@
         $('#am-asm-list').on('click', '.am-asm-card', function () {
             state.selected = $(this).data('id');
             render();
+            // Điện thoại: danh sách và chi tiết xếp dọc → cuộn tới chi tiết
+            if (window.innerWidth <= 820) $('#am-asm-detail')[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
         $('#am-asm-detail')
             .on('click', '[data-asm-action]', function () {

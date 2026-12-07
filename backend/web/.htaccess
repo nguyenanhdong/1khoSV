@@ -1,4 +1,6 @@
 RewriteEngine on
+# Chuyển header Authorization (HTTP Basic) cho PHP chạy CGI/FPM — cần cho API /gpt/
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 # If a directory or a file exists, use it directly
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

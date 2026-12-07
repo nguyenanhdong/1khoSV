@@ -14,11 +14,11 @@ use backend\components\AgrimacData as D;
 use backend\components\AgrimacUi as Ui;
 
 $flow = [
-    ['💬', 'Tư vấn, tạo & duyệt đơn', 'Kinh doanh', '#ede9fe', '#8b5cf6'],
-    ['📤', 'Xuất kho / xuất linh kiện', 'Kế toán công nợ', '#dbeafe', '#3b82f6'],
-    ['🔩', 'Nhận LK → lắp → nhập kho', 'Bộ phận lắp ráp', '#e0f2fe', '#0ea5e9'],
-    ['🚛', 'Gửi nhà xe → khách nhận', 'NV giao hàng', '#ffedd5', '#f97316'],
-    ['💰', 'Công nợ & thu tiền', 'Kế toán công nợ', '#d1fae5', '#059669'],
+    ['💬', 'Bán hàng, tạo & duyệt đơn', 'Kinh doanh', '#ede9fe', '#8b5cf6'],
+    ['📤', 'Xuất kho / xuất linh kiện', 'Kho vận (KD bấm thay được)', '#dbeafe', '#3b82f6'],
+    ['🔩', 'Nhận LK → lắp → báo xong', 'Lắp ráp', '#e0f2fe', '#0ea5e9'],
+    ['🚛', 'Gửi nhà xe → khách nhận', 'Kho vận', '#ffedd5', '#f97316'],
+    ['💰', 'Công nợ đại lý & nhà cung cấp', 'Kinh doanh', '#d1fae5', '#059669'],
 ];
 
 $pipelineTotal = array_sum(array_column($leads, 'value'));

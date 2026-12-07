@@ -4,7 +4,7 @@
 
     var rows = window.AM_COMMISSIONS || [];
     var ROLE = { sale: ['👔 Sale', '#7c3aed', '#ede9fe'], delivery: ['🚚 Giao hàng', '#0891b2', '#cffafe'] };
-    var canPay = function () { return AM.can('admin', 'kt_congno'); };
+    var canPay = function () { return AM.can('admin', 'sale'); };
 
     function remaining(r) { return r.amount - r.paid; }
 

@@ -10,7 +10,7 @@ class UAccess extends \yii\base\Behavior
 	/** Route khách chưa đăng nhập được vào (trang khách quét QR kích hoạt bảo hành). */
 	public $guestAllowed = ['/agrimac/activate'];
 	/** Controller nhân viên AgriMac không phải Admin được vào. */
-	public $agrimacAllowed = ['agrimac', 'site'];
+	public $agrimacAllowed = ['agrimac', 'site', 'gpt'];
     public function events(){
         return [
             \yii\base\Module::EVENT_BEFORE_ACTION => 'checkAccess'
@@ -72,7 +72,7 @@ class UAccess extends \yii\base\Behavior
                 // throw new \yii\web\HttpException(403, 'Rất tiếc! Bạn không đủ quyền thực hiện thao tác này.');
             }
         }else{
-            if( $roleAction != '/site/login' && !in_array($roleAction, $this->guestAllowed, true) && strpos($roleAction,'/api/') === false && strpos($roleAction,'/process-work/') === false ){
+            if( $roleAction != '/site/login' && !in_array($roleAction, $this->guestAllowed, true) && strpos($roleAction,'/api/') === false && strpos($roleAction,'/process-work/') === false && strpos($roleAction,'/gpt/') !== 0 ){
                 if (Yii::$app->request->url != "/")
                     Yii::$app->user->loginUrl = ['site/login', 'return' => Yii::$app->request->url];
                 else

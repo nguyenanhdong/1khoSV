@@ -71,24 +71,57 @@ class AgrimacRepo
         });
     }
 
+    /** Nhà cung cấp + phiếu trả hàng (nhiều dòng) + công nợ phải trả (sổ, phiếu chi) */
     public static function suppliers()
     {
         return self::once('suppliers', function () {
+            $items = [];
+            foreach ((new Query())->select(['i.*', 'name' => 'COALESCE(p.name, pt.name)', 'code' => 'COALESCE(p.code, pt.code)', 'unit' => 'COALESCE(p.unit, pt.unit)'])
+                ->from('supplier_return_item i')
+                ->leftJoin('product p', "i.item_type = 'product' AND p.id = i.item_id")
+                ->leftJoin('part pt', "i.item_type = 'part' AND pt.id = i.item_id")
+                ->orderBy('i.id')->all() as $i) {
+                $items[$i['return_id']][] = [
+                    'itemType' => $i['item_type'], 'itemId' => $i['code'], 'item' => $i['name'], 'unit' => $i['unit'] ?: 'Cái',
+                    'qty' => (int)$i['qty'], 'price' => (int)$i['unit_price'],
+                ];
+            }
             $returns = [];
-            $rows = (new Query())->select(['r.*', 'item_name' => 'COALESCE(p.name, pt.name)'])->from('supplier_return r')
-                ->leftJoin('product p', "r.item_type = 'product' AND p.id = r.item_id")
-                ->leftJoin('part pt', "r.item_type = 'part' AND pt.id = r.item_id")
-                ->orderBy(['r.id' => SORT_DESC])->all();
-            foreach ($rows as $r) {
+            foreach ((new Query())->from('supplier_return')->orderBy(['id' => SORT_DESC])->all() as $r) {
+                $lines = $items[$r['id']] ?? [];
+                $first = $lines[0] ?? null;
                 $returns[$r['supplier_id']][] = [
-                    'id' => self::code('TH', $r['id']), 'itemType' => $r['item_type'], 'item' => $r['item_name'], 'qty' => (int)$r['qty'],
+                    'id' => self::code('TH', $r['id']), 'items' => $lines,
+                    'itemType' => $first['itemType'] ?? null,
+                    'item' => $first ? $first['item'] . (count($lines) > 1 ? ' +' . (count($lines) - 1) . ' mặt hàng' : '') : '—',
+                    'qty' => array_sum(array_column($lines, 'qty')), 'total' => (int)$r['total_amount'], 'deductDebt' => (bool)$r['deduct_debt'],
                     'reason' => $r['reason'], 'status' => $r['status'], 'date' => self::vnDate($r['created_at']),
                 ];
             }
-            return array_map(function ($s) use ($returns) {
+            $ledger = [];
+            foreach ((new Query())->select(['l.*', 'by' => 'e.fullname', 'voucher' => 'v.code'])->from('supplier_ledger l')
+                ->leftJoin('employee e', 'e.id = l.created_by')->leftJoin('stock_voucher v', 'v.id = l.voucher_id')
+                ->orderBy(['l.created_at' => SORT_DESC, 'l.id' => SORT_DESC])->all() as $l) {
+                $ledger[$l['supplier_id']][] = [
+                    'type' => $l['type'], 'amount' => (int)$l['amount'], 'balance' => (int)$l['balance_after'], 'note' => $l['note'],
+                    'voucher' => $l['voucher'], 'by' => $l['by'], 'date' => self::vnDate($l['created_at']),
+                ];
+            }
+            $payments = [];
+            foreach ((new Query())->select(['p.*', 'by' => 'e.fullname', 'voider' => 'ev.fullname', 'voucher' => 'v.code'])->from('supplier_payment p')
+                ->leftJoin('employee e', 'e.id = p.created_by')->leftJoin('employee ev', 'ev.id = p.voided_by')->leftJoin('stock_voucher v', 'v.id = p.voucher_id')
+                ->orderBy(['p.paid_at' => SORT_DESC, 'p.id' => SORT_DESC])->all() as $p) {
+                $payments[$p['supplier_id']][] = [
+                    'code' => $p['code'], 'amount' => (int)$p['amount'], 'method' => $p['method'], 'date' => self::vnDate($p['paid_at']),
+                    'note' => $p['note'], 'voucher' => $p['voucher'], 'by' => $p['by'],
+                    'voided' => $p['voided_at'] !== null, 'voidReason' => $p['void_reason'], 'voidedBy' => $p['voider'],
+                ];
+            }
+            return array_map(function ($s) use ($returns, $ledger, $payments) {
                 return [
                     'id' => $s['code'], 'name' => $s['name'], 'contact' => $s['phone'], 'email' => $s['email'], 'address' => $s['address'],
                     'taxCode' => $s['tax_code'], 'returns' => $returns[$s['id']] ?? [],
+                    'debt' => (int)$s['current_debt'], 'debtLog' => $ledger[$s['id']] ?? [], 'payments' => $payments[$s['id']] ?? [],
                 ];
             }, (new Query())->from('supplier')->where(['status' => 1])->orderBy('code')->all());
         });
@@ -558,7 +591,17 @@ class AgrimacRepo
                     'voided' => $p['voided_at'] !== null, 'voidReason' => $p['void_reason'], 'voidedBy' => $p['voider'], 'voidedAt' => self::vnDate($p['voided_at'], true),
                 ];
             }
-            return array_map(function ($o) use ($items, $parts, $com, $exports, $imports, $serials, $itemProducts, $bomOf, $payments) {
+            // Lịch sử thao tác; dòng ghi tiền (phiếu thu: trạng thái không đổi) tách riêng vào payLogs để ẩn với vai trò không xem giá
+            $logs = [];
+            foreach ((new Query())->select(['l.*', 'by' => 'e.fullname'])->from('dealer_order_log l')->leftJoin('employee e', 'e.id = l.employee_id')
+                ->where(['l.order_id' => $ids])->orderBy(['l.id' => SORT_ASC])->all() as $l) {
+                $money = $l['from_status'] !== null && $l['from_status'] === $l['to_status'];
+                $logs[$l['order_id']][$money ? 'payLogs' : 'logs'][] = [
+                    'at' => self::vnDate($l['created_at'], true), 'by' => $l['by'], 'note' => $l['note'],
+                    'status' => $l['to_status'], 'changed' => !$money,
+                ];
+            }
+            return array_map(function ($o) use ($items, $parts, $com, $exports, $imports, $serials, $itemProducts, $bomOf, $payments, $logs) {
                 $autoParts = [];
                 if ($o['type'] === 'assembly') {
                     foreach ($itemProducts[$o['id']] ?? [] as $i) {
@@ -613,6 +656,7 @@ class AgrimacRepo
                     'paid' => $o['debt_mode'] !== null ? (int)$o['total_amount'] - (int)$o['debt_amount'] : 0,
                     'paidMethod' => $o['paid_method'], 'debtNote' => $o['debt_note'], 'debtUpdatedAt' => self::vnDate($o['debt_updated_at'], true),
                     'payments' => $payments[$o['id']] ?? [],
+                    'logs' => $logs[$o['id']]['logs'] ?? [], 'payLogs' => $logs[$o['id']]['payLogs'] ?? [],
                 ];
             }, $rows);
         });
@@ -713,6 +757,12 @@ class AgrimacRepo
         // Đã thu = thu chung trên sổ đại lý + phiếu thu theo đơn (kể cả thu trước khi giao)
         $ledger['collected'] = (int)$ledger['collected'] + (int)(new Query())->from('dealer_order_payment')
             ->where(['voided_at' => null])->andWhere(['between', 'paid_at', substr($start, 0, 10), substr($end, 0, 10)])->sum('amount');
+        // Công nợ phải trả nhà cung cấp
+        $payable = (new Query())->from('supplier')->where(['status' => 1])
+            ->select(['total' => 'COALESCE(SUM(GREATEST(current_debt, 0)),0)', 'n' => 'SUM(current_debt > 0)'])->one();
+        $payableFlow = (new Query())->from('supplier_ledger')->where(['between', 'created_at', $start, $end])
+            ->select(['added' => "COALESCE(SUM(CASE WHEN type IN ('import','adjust','payment_void') AND amount > 0 THEN amount ELSE 0 END),0)",
+                      'paid' => "COALESCE(SUM(CASE WHEN type = 'payment' THEN -amount WHEN type = 'payment_void' THEN -amount ELSE 0 END),0)"])->one();
         $overDealers = (new Query())->from('dealer')->where(['status' => 1])->andWhere('current_debt > credit_limit')
             ->select(['code', 'name', 'debt' => 'current_debt', 'limit' => 'credit_limit'])->orderBy(['current_debt' => SORT_DESC])->all();
 
@@ -818,6 +868,7 @@ class AgrimacRepo
                     return ['code' => $r['code'], 'name' => $r['name'], 'debt' => (int)$r['debt'], 'limit' => (int)$r['limit']];
                 }, $overDealers),
             ],
+            'payable' => ['total' => (int)$payable['total'], 'suppliers' => (int)$payable['n'], 'added' => (int)$payableFlow['added'], 'paid' => (int)$payableFlow['paid']],
             'pipeline' => $pipeline, 'leadTimes' => $leadTimes, 'stuck' => $stuckRows,
             'assembly' => [
                 'orders' => (int)$asmTotal['n'], 'units' => (int)$asmTotal['units'], 'minutes' => (int)$asmTotal['minutes'],
@@ -986,11 +1037,47 @@ class AgrimacRepo
         }, $rows);
     }
 
+    /* ---------------- Ẩn giá với Kho vận / Lắp ráp ---------------- */
+
+    /** Khoá chứa tiền: giá bán/vốn, giá trị đơn, chiết khấu, công nợ, thanh toán, hoa hồng */
+    const PRICE_KEYS = [
+        'price', 'cost', 'total', 'subtotal', 'gross', 'discountType', 'discountValue', 'discountAmount',
+        'debt', 'debtMode', 'debtRecorded', 'paid', 'paidMethod', 'debtNote', 'debtUpdatedAt', 'payments',
+        'comSale', 'comDeli', 'retailPrice', 'dealerPrice', 'priceDiscount', 'unitCost', 'limit', 'stockValue',
+        'history', 'val', 'amount', 'balance', 'payLogs', 'debtLog',
+    ];
+
+    /** Bỏ mọi khoá tiền (đệ quy). Dùng cho dữ liệu gửi xuống trình duyệt của vai trò không được xem giá. */
+    public static function hidePrices($data)
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        $out = [];
+        foreach ($data as $k => $v) {
+            if (is_string($k) && in_array($k, self::PRICE_KEYS, true)) {
+                continue;
+            }
+            $out[$k] = is_array($v) ? self::hidePrices($v) : $v;
+        }
+        return $out;
+    }
+
+    /** Đại lý rút gọn (không công nợ / lịch sử / đơn) cho vai trò không xem giá */
+    private static function dealersBasic()
+    {
+        return array_map(function ($d) {
+            return array_intersect_key($d, array_flip(['id', 'name', 'province', 'contact', 'contactName', 'address']));
+        }, self::dealers());
+    }
+
     /* ---------------- Dữ liệu chung cho JS ---------------- */
 
     public static function clientConfig($role)
     {
-        return [
+        $price = D::canSeePrice($role);
+        $config = [
+            'canSeePrice' => $price,
             'role'        => $role,
             'pages'       => array_keys(D::menuFor($role)),
             'staff'       => self::staff(),
@@ -1003,7 +1090,7 @@ class AgrimacRepo
             'leadSale'    => AgrimacAuth::leadSaleScope() !== null ? trim((string)(Yii::$app->user->identity->fullname ?? '')) : null,
             'commission'  => D::COMMISSION_RATES,
             'leadStages'  => D::LEAD_STAGES,
-            'dealers'     => D::indexBy(self::dealers()),
+            'dealers'     => D::indexBy($price ? self::dealers() : self::dealersBasic()),
             'parts'       => self::parts(),
             'defaultBoms' => (object)self::defaultBoms(),
             'apiUrl'      => \yii\helpers\Url::to(['agrimac/api']),
@@ -1012,5 +1099,6 @@ class AgrimacRepo
             'shipImageMax'  => D::SHIP_IMAGE_MAX,
             'me'          => ['id' => (int)Yii::$app->user->id, 'name' => trim((string)(Yii::$app->user->identity->fullname ?? '') ?: (string)(Yii::$app->user->identity->username ?? ''))],
         ];
+        return $price ? $config : self::hidePrices($config);
     }
 }

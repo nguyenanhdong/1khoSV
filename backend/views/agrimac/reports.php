@@ -91,6 +91,13 @@ $flowLabels = D::ORDER_FLOWS;
             <?php foreach ($report['debt']['overDealers'] as $d): ?>
                 <div class="am-rp-warn">⚠ <?= Html::encode($d['name']) ?>: nợ <?= $m($d['debt']) ?> / hạn mức <?= $m($d['limit']) ?></div>
             <?php endforeach; ?>
+            <div class="am-rp-sub" style="margin-top:12px">Công nợ phải trả nhà cung cấp</div>
+            <table class="am-rp-table">
+                <tr><td>Tổng đang nợ NCC</td><td class="r b" style="color:#b45309"><?= $m($report['payable']['total']) ?></td></tr>
+                <tr><td>Nợ NCC phát sinh trong kỳ</td><td class="r"><?= $m($report['payable']['added']) ?></td></tr>
+                <tr><td>Đã trả NCC trong kỳ</td><td class="r" style="color:#059669"><?= $m($report['payable']['paid']) ?></td></tr>
+                <tr><td>Số NCC đang nợ</td><td class="r"><?= $report['payable']['suppliers'] ?></td></tr>
+            </table>
         </div>
     </div>
 

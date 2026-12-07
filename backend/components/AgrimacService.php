@@ -15,43 +15,49 @@ use backend\components\AgrimacValidationException as Invalid;
  */
 class AgrimacService
 {
-    /** op => [method, trang cần quyền truy cập, vai trò được phép (null = mọi vai trò vào được trang)] */
+    /**
+     * op => [method, trang cần quyền vào (một trong), vai trò được phép (null = mọi vai trò vào được trang)].
+     * Kinh doanh nhập mọi số liệu (kho, công nợ đại lý & NCC); Kho vận chỉ bấm xác nhận các bước chân tay
+     * (xuất kho, gửi nhà xe, khách nhận, nhập thành phẩm) — Kinh doanh / CEO được bấm thay khi kho báo miệng.
+     */
     const OPS = [
-        'product.save'         => ['saveProduct', ['products', 'inventory'], null],
-        'category.save'        => ['saveCategory', ['products'], null],
-        'bom.save'             => ['saveBom', ['products'], ['admin', 'kt_congno', 'sale']],
-        'part.save'            => ['savePart', ['inventory'], null],
-        'stock.import'         => ['stockImport', ['inventory'], null],
-        'stock.export'         => ['stockExport', ['inventory'], null],
-        'supplier.save'        => ['saveSupplier', ['suppliers', 'inventory', 'products'], null],
-        'supplier.return'      => ['createReturn', ['suppliers'], null],
-        'supplier.returnNext'  => ['nextReturnStatus', ['suppliers'], null],
+        'product.save'         => ['saveProduct', ['products', 'inventory'], ['admin', 'sale']],
+        'category.save'        => ['saveCategory', ['products'], ['admin', 'sale']],
+        'bom.save'             => ['saveBom', ['products'], ['admin', 'sale']],
+        'part.save'            => ['savePart', ['inventory'], ['admin', 'sale']],
+        'stock.import'         => ['stockImport', ['inventory'], ['admin', 'sale']],
+        'stock.export'         => ['stockExport', ['inventory'], ['admin', 'sale']],
+        'supplier.save'        => ['saveSupplier', ['suppliers', 'inventory', 'products'], ['admin', 'sale']],
+        'supplier.return'      => ['createReturn', ['suppliers'], ['admin', 'sale']],
+        'supplier.returnNext'  => ['nextReturnStatus', ['suppliers'], ['admin', 'sale']],
+        'supplier.pay'         => ['paySupplier', ['suppliers'], ['admin', 'sale']],
+        'supplier.payVoid'     => ['voidSupplierPayment', ['suppliers'], ['admin', 'sale']],
+        'supplier.adjust'      => ['adjustSupplierDebt', ['suppliers'], ['admin', 'sale']],
         'dealer.save'          => ['saveDealer', ['dealers'], ['admin', 'sale']],
-        'dealer.collect'       => ['collectPayment', ['dealers'], ['admin', 'kt_congno']],
-        'lead.save'            => ['saveLead', ['crm'], null],
-        'lead.stage'           => ['setLeadStage', ['crm'], null],
-        'lead.note'            => ['addLeadNote', ['crm'], null],
-        // Kinh doanh tạo & duyệt đơn; Kế toán công nợ xuất / nhập kho; Lắp ráp nhận LK – bắt đầu – xong; Giao hàng gửi nhà xe
+        'dealer.collect'       => ['collectPayment', ['dealers'], ['admin', 'sale']],
+        'lead.save'            => ['saveLead', ['crm'], ['admin', 'sale']],
+        'lead.stage'           => ['setLeadStage', ['crm'], ['admin', 'sale']],
+        'lead.note'            => ['addLeadNote', ['crm'], ['admin', 'sale']],
         'order.create'         => ['createOrder', ['orders'], ['admin', 'sale']],
         'order.approve'        => ['approveOrder', ['orders'], ['admin', 'sale']],
-        'order.export'         => ['exportOrder', ['orders', 'assembly'], ['admin', 'kt_congno']],
-        'order.ship'           => ['shipOrder', ['orders'], ['admin', 'delivery']],
-        'order.receive'        => ['receiveOrder', ['orders'], ['admin', 'delivery', 'sale']],
+        'order.export'         => ['exportOrder', ['orders', 'assembly', 'warehouse'], ['admin', 'sale', 'delivery']],
+        'order.ship'           => ['shipOrder', ['orders', 'warehouse'], ['admin', 'sale', 'delivery']],
+        'order.receive'        => ['receiveOrder', ['orders', 'warehouse'], ['admin', 'sale', 'delivery']],
         'order.partsReceive'   => ['receiveParts', ['assembly'], ['admin', 'assembly']],
         'order.start'          => ['startAssembly', ['assembly'], ['admin', 'assembly']],
         'order.finish'         => ['finishAssembly', ['assembly'], ['admin', 'assembly']],
-        'order.stock'          => ['stockAssembly', ['orders', 'assembly'], ['admin', 'kt_congno']],
+        'order.stock'          => ['stockAssembly', ['orders', 'assembly', 'warehouse'], ['admin', 'sale', 'delivery']],
         'order.assemblyNote'   => ['saveAssemblyNote', ['assembly'], ['admin', 'assembly']],
         'order.cancel'         => ['cancelOrder', ['orders'], ['admin', 'sale']],
-        'order.pay'            => ['payOrder', ['orders', 'dealers'], ['admin', 'sale', 'kt_congno']],
-        'order.payVoid'        => ['voidPayment', ['orders', 'dealers'], ['admin', 'kt_congno']],
-        'carrier.save'         => ['saveCarrier', ['carriers', 'orders'], ['admin', 'kt_congno', 'delivery']],
-        'carrier.delete'       => ['deleteCarrier', ['carriers'], ['admin', 'kt_congno', 'delivery']],
+        'order.pay'            => ['payOrder', ['orders', 'dealers'], ['admin', 'sale']],
+        'order.payVoid'        => ['voidPayment', ['orders', 'dealers'], ['admin', 'sale']],
+        'carrier.save'         => ['saveCarrier', ['carriers', 'orders', 'warehouse'], ['admin', 'sale', 'delivery']],
+        'carrier.delete'       => ['deleteCarrier', ['carriers'], ['admin', 'sale', 'delivery']],
         'market.status'        => ['setMarketOrderStatus', ['orders'], ['admin']],
         'market.refund'        => ['processMarketRefund', ['orders'], ['admin']],
-        'warranty.activate'    => ['activateWarranty', ['warranty'], null],
-        'claim.save'           => ['saveClaim', ['warranty'], null],
-        'commission.pay'       => ['payCommission', ['accounting'], ['admin', 'kt_congno']],
+        'warranty.activate'    => ['activateWarranty', ['warranty'], ['admin', 'sale']],
+        'claim.save'           => ['saveClaim', ['warranty'], ['admin', 'sale']],
+        'commission.pay'       => ['payCommission', ['accounting'], ['admin', 'sale']],
         'user.create'          => ['createUser', ['users'], ['admin']],
         'user.permission'      => ['setPermission', ['users'], ['admin']],
     ];
@@ -497,9 +503,36 @@ class AgrimacService
             $errors['supplierId'] = 'Nhà cung cấp không hợp lệ';
         }
         $at = $this->voucherDate($d, $errors);
+        // Thanh toán NCC: ghi nợ cả phiếu / trả đủ / trả một phần (chỉ khi có NCC)
+        $total = 0;
+        foreach ($lines as [, , $qty, $price]) {
+            $total += $qty * $price;
+        }
+        $payMode = in_array($d['payMode'] ?? '', ['debt', 'paid', 'partial'], true) ? $d['payMode'] : 'debt';
+        $paidNow = 0;
+        $method = null;
+        if ($supplierId && $payMode !== 'debt') {
+            $paidNow = $payMode === 'paid' ? $total : (int)preg_replace('/\D/', '', (string)($d['paidAmount'] ?? ''));
+            if ($payMode === 'partial' && ($paidNow <= 0 || $paidNow >= $total)) {
+                $errors['paidAmount'] = 'Số tiền trả trước phải lớn hơn 0 và nhỏ hơn tổng phiếu (' . D::money($total) . ')';
+            }
+            $method = in_array($d['payMethod'] ?? '', D::PAID_METHODS, true) ? $d['payMethod'] : null;
+            if (!$method) {
+                $errors['payMethod'] = 'Vui lòng chọn hình thức trả';
+            }
+        }
         $this->fail($errors);
 
         $v = $this->writeVoucher('import', 'purchase', 1, $lines, ['supplier_id' => $supplierId, 'note' => $this->str($d, 'note', 500) ?: null, 'created_at' => $at]);
+        $debtMsg = '';
+        if ($supplierId && $total > 0) {
+            $this->supplierLedger($supplierId, 'import', $total, 'Nhập kho ' . $v['code'], ['voucher_id' => $v['id']], $at);
+            if ($paidNow > 0) {
+                $this->insertSupplierPayment($supplierId, $paidNow, $method, substr($at, 0, 10), 'Trả khi nhập ' . $v['code'], $v['id']);
+            }
+            $left = $total - $paidNow;
+            $debtMsg = $left > 0 ? ' · ghi nợ NCC ' . D::money($left) : ' · đã trả đủ NCC';
+        }
         foreach ($lines as [$kind, $item, , $price]) {
             // Giá vốn linh kiện theo phiếu nhập gần nhất
             if ($kind === 'part') {
@@ -507,7 +540,7 @@ class AgrimacService
             }
         }
         $qty = array_sum(array_column($lines, 2));
-        return ['message' => '✓ Phiếu ' . $v['code'] . ': nhập ' . count($lines) . ' mặt hàng (' . $qty . ' đơn vị)', 'data' => $this->inventoryData() + ['voucher' => $v['code']]];
+        return ['message' => '✓ Phiếu ' . $v['code'] . ': nhập ' . count($lines) . ' mặt hàng (' . $qty . ' đơn vị)' . $debtMsg, 'data' => $this->inventoryData() + ['voucher' => $v['code']]];
     }
 
     private function stockExport(array $d)
@@ -579,32 +612,39 @@ class AgrimacService
         return ['message' => ($id ? '✓ Đã cập nhật ' : '✓ Đã thêm nhà cung cấp ') . $name, 'data' => ['id' => $code, 'suppliers' => R::suppliers()]];
     }
 
+    /** Phiếu trả hàng NCC: nhiều dòng (máy + linh kiện), giá trị theo giá vốn hiện tại; chọn có trừ công nợ NCC hay không */
     private function createReturn(array $d)
     {
         $supplierId = $this->idByCode('supplier', $d['supplierId'] ?? '');
-        $kind = ($d['itemType'] ?? '') === 'part' ? 'part' : 'product';
         $errors = [];
-        $item = $this->itemRow($kind, $d['itemId'] ?? '');
         if (!$supplierId) {
-            $errors['itemId'] = 'Nhà cung cấp không hợp lệ';
+            $errors['lines'] = 'Nhà cung cấp không hợp lệ';
         }
-        if (!$item) {
-            $errors['itemId'] = 'Vui lòng chọn hàng trả';
-        }
-        $qty = $this->positive($errors, $d, 'qty', 'Số lượng');
-        if ($item && $qty && $qty > $item['stock']) {
-            $errors['qty'] = 'Vượt tồn kho (' . $item['stock'] . ')';
+        $lines = $this->readVoucherLines($d['lines'] ?? [], false, $errors);
+        foreach ($lines as [, $item, $qty]) {
+            if ($qty > $item['stock']) {
+                $errors['lines'] = 'Không đủ tồn kho "' . $item['name'] . '" (còn ' . $item['stock'] . ', trả ' . $qty . ')';
+            }
         }
         $this->require($errors, $d, ['reason' => 'lý do trả hàng']);
         $this->fail($errors);
 
-        $this->insert('supplier_return', [
-            'supplier_id' => $supplierId, 'item_type' => $kind, 'item_id' => $item['id'], 'qty' => $qty,
-            'reason' => $this->str($d, 'reason', 300), 'status' => 'pending', 'created_by' => $this->userId,
+        $total = 0;
+        foreach ($lines as [, , $qty, $price]) {
+            $total += $qty * $price;
+        }
+        $id = $this->insert('supplier_return', [
+            'supplier_id' => $supplierId, 'reason' => $this->str($d, 'reason', 300), 'total_amount' => $total,
+            'deduct_debt' => !empty($d['deductDebt']) && $d['deductDebt'] !== '0' ? 1 : 0, 'status' => 'pending', 'created_by' => $this->userId,
         ]);
-        return ['message' => '✓ Đã tạo yêu cầu trả ' . $qty . ' × ' . $item['name'], 'data' => ['suppliers' => R::suppliers()]];
+        foreach ($lines as [$kind, $item, $qty, $price]) {
+            $this->insert('supplier_return_item', ['return_id' => $id, 'item_type' => $kind, 'item_id' => $item['id'], 'qty' => $qty, 'unit_price' => $price]);
+        }
+        $qty = array_sum(array_column($lines, 2));
+        return ['message' => '✓ ' . R::code('TH', $id) . ': yêu cầu trả ' . count($lines) . ' mặt hàng (' . $qty . ' đơn vị)', 'data' => ['suppliers' => R::suppliers()]];
     }
 
+    /** Chờ gửi → Đã gửi (xuất kho trả hàng) → NCC đã nhận (trừ công nợ nếu đã chọn) */
     private function nextReturnStatus(array $d)
     {
         $id = (int)preg_replace('/\D/', '', (string)($d['id'] ?? ''));
@@ -614,17 +654,125 @@ class AgrimacService
             throw new Invalid([], 'Yêu cầu trả hàng không thể chuyển trạng thái');
         }
         $row = ['status' => $next[$r['status']]];
+        $msg = '';
         if ($r['status'] === 'pending') {
-            $item = $r['item_type'] === 'part'
-                ? $this->itemRow('part', (new Query())->select('code')->from('part')->where(['id' => $r['item_id']])->scalar($this->db))
-                : $this->itemRow('product', (new Query())->select('code')->from('product')->where(['id' => $r['item_id']])->scalar($this->db));
-            $v = $this->writeVoucher('return', 'other', -1, [[$r['item_type'], $item, (int)$r['qty'], $item['cost']]],
-                ['supplier_id' => $r['supplier_id'], 'note' => 'Trả NCC: ' . $r['reason']]);
+            $lines = [];
+            foreach ((new Query())->from('supplier_return_item')->where(['return_id' => $id])->orderBy('id')->all($this->db) as $it) {
+                $code = (new Query())->select('code')->from($it['item_type'] === 'part' ? 'part' : 'product')->where(['id' => $it['item_id']])->scalar($this->db);
+                $item = $this->itemRow($it['item_type'], $code);
+                if (!$item) {
+                    throw new Invalid([], 'Hàng trong phiếu trả không còn tồn tại');
+                }
+                $lines[] = [$it['item_type'], $item, (int)$it['qty'], (int)$it['unit_price']];
+            }
+            $v = $this->writeVoucher('return', 'other', -1, $lines, ['supplier_id' => $r['supplier_id'], 'note' => 'Trả NCC ' . R::code('TH', $id) . ': ' . $r['reason']]);
             $row['voucher_id'] = $v['id'];
+            $msg = ' · phiếu ' . $v['code'];
+        } elseif ((int)$r['deduct_debt'] === 1 && (int)$r['total_amount'] > 0) {
+            $this->supplierLedger($r['supplier_id'], 'return', -(int)$r['total_amount'], 'Trả hàng ' . R::code('TH', $id) . ' trừ nợ', ['return_id' => $id]);
+            $msg = ' · trừ nợ NCC ' . D::money($r['total_amount']);
         }
         $this->update('supplier_return', $row, ['id' => $id]);
         $labels = ['sent' => 'Đã gửi NCC (xuất kho trả hàng)', 'done' => 'NCC đã nhận'];
-        return ['message' => '✓ ' . R::code('TH', $id) . ': ' . $labels[$row['status']], 'data' => ['suppliers' => R::suppliers()]];
+        return ['message' => '✓ ' . R::code('TH', $id) . ': ' . $labels[$row['status']] . $msg, 'data' => ['suppliers' => R::suppliers()]];
+    }
+
+    /* ======================= Công nợ nhà cung cấp ======================= */
+
+    /** Ghi sổ công nợ NCC. $amount có dấu: dương = tăng nợ phải trả, âm = giảm. Trả id dòng sổ. */
+    private function supplierLedger($supplierId, $type, $amount, $note, array $refs = [], $at = null)
+    {
+        $current = (int)(new Query())->select('current_debt')->from('supplier')->where(['id' => $supplierId])->scalar($this->db);
+        $after = $current + (int)$amount;
+        $row = array_merge([
+            'supplier_id' => $supplierId, 'type' => $type, 'amount' => (int)$amount, 'balance_after' => $after,
+            'note' => $note, 'created_by' => $this->userId,
+        ], $refs);
+        if ($at) {
+            $row['created_at'] = $at;
+        }
+        $id = $this->insert('supplier_ledger', $row);
+        $this->update('supplier', ['current_debt' => $after], ['id' => $supplierId]);
+        return $id;
+    }
+
+    private function insertSupplierPayment($supplierId, $amount, $method, $date, $note, $voucherId = null)
+    {
+        $code = $this->nextCode('supplier_payment', 'PC' . date('Y'), 4);
+        $id = $this->insert('supplier_payment', [
+            'code' => $code, 'supplier_id' => $supplierId, 'voucher_id' => $voucherId, 'amount' => $amount, 'method' => $method,
+            'paid_at' => $date, 'note' => $note, 'created_by' => $this->userId,
+        ]);
+        $this->supplierLedger($supplierId, 'payment', -$amount, 'Phiếu chi ' . $code . ' · ' . $method . ($note ? ' · ' . $note : ''), ['payment_id' => $id], $date . ' ' . date('H:i:s'));
+        return $code;
+    }
+
+    private function supplierRow($code)
+    {
+        $s = (new Query())->from('supplier')->where(['code' => (string)$code, 'status' => 1])->one($this->db);
+        if (!$s) {
+            throw new Invalid([], 'Nhà cung cấp không tồn tại');
+        }
+        return $s;
+    }
+
+    /** Chi trả NCC (phiếu chi), không vượt số đang nợ */
+    private function paySupplier(array $d)
+    {
+        $s = $this->supplierRow($d['supplierId'] ?? '');
+        $debt = (int)$s['current_debt'];
+        $errors = [];
+        $amount = $this->positive($errors, $d, 'amount', 'Số tiền trả');
+        if ($amount && $amount > $debt) {
+            $errors['amount'] = $debt > 0 ? 'Vượt số đang nợ NCC (' . D::money($debt) . ')' : 'Không còn nợ nhà cung cấp này';
+        }
+        $method = in_array($d['method'] ?? '', D::PAID_METHODS, true) ? $d['method'] : null;
+        if (!$method) {
+            $errors['method'] = 'Vui lòng chọn hình thức trả';
+        }
+        $date = $this->isoDate($d['date'] ?? '', 'date', $errors);
+        $this->fail($errors);
+
+        $code = $this->insertSupplierPayment($s['id'], $amount, $method, $date, $this->str($d, 'note', 300) ?: null);
+        return ['message' => '✓ ' . $code . ': đã trả ' . $s['name'] . ' ' . D::money($amount) . ' · còn nợ ' . D::money($debt - $amount), 'data' => ['suppliers' => R::suppliers()]];
+    }
+
+    /** Huỷ phiếu chi (có lý do, không xoá): ghi nợ lại */
+    private function voidSupplierPayment(array $d)
+    {
+        $pay = (new Query())->from('supplier_payment')->where(['code' => (string)($d['code'] ?? '')])->one($this->db);
+        if (!$pay || $pay['voided_at']) {
+            throw new Invalid([], $pay ? 'Phiếu chi đã bị huỷ trước đó' : 'Phiếu chi không tồn tại');
+        }
+        $reason = $this->str($d, 'reason', 300);
+        if ($reason === '') {
+            throw new Invalid(['reason' => 'Vui lòng ghi lý do huỷ phiếu chi']);
+        }
+        $this->update('supplier_payment', ['voided_at' => date('Y-m-d H:i:s'), 'voided_by' => $this->userId, 'void_reason' => $reason], ['id' => $pay['id']]);
+        $this->supplierLedger($pay['supplier_id'], 'payment_void', (int)$pay['amount'], 'Huỷ phiếu chi ' . $pay['code'] . ' · ' . $reason, ['payment_id' => $pay['id']]);
+        return ['message' => 'Đã huỷ phiếu chi ' . $pay['code'] . ' (' . D::money($pay['amount']) . ')', 'data' => ['suppliers' => R::suppliers()]];
+    }
+
+    /** Điều chỉnh công nợ NCC: số dư đầu kỳ, chiết khấu, đối chiếu... (bắt buộc ghi lý do) */
+    private function adjustSupplierDebt(array $d)
+    {
+        $s = $this->supplierRow($d['supplierId'] ?? '');
+        $errors = [];
+        $amount = $this->positive($errors, $d, 'amount', 'Số tiền');
+        $up = ($d['direction'] ?? '') !== 'down';
+        if ($amount && !$up && $amount > (int)$s['current_debt']) {
+            $errors['amount'] = 'Giảm vượt số đang nợ (' . D::money($s['current_debt']) . ')';
+        }
+        $note = $this->str($d, 'note', 250);
+        if ($note === '') {
+            $errors['note'] = 'Vui lòng ghi lý do điều chỉnh';
+        }
+        $date = $this->isoDate($d['date'] ?? '', 'date', $errors);
+        $this->fail($errors);
+
+        $this->supplierLedger($s['id'], 'adjust', $up ? $amount : -$amount, 'Điều chỉnh: ' . $note, [], $date . ' ' . date('H:i:s'));
+        $after = (int)$s['current_debt'] + ($up ? $amount : -$amount);
+        return ['message' => '✓ Đã ' . ($up ? 'tăng' : 'giảm') . ' nợ ' . $s['name'] . ' ' . D::money($amount) . ' · còn nợ ' . D::money($after), 'data' => ['suppliers' => R::suppliers()]];
     }
 
     /* ======================= Đại lý & công nợ ======================= */
@@ -812,6 +960,18 @@ class AgrimacService
     {
         $this->update('dealer_order', array_merge($row, ['status' => $to, 'updated_at' => date('Y-m-d H:i:s')]), ['id' => $o['id']]);
         $this->insert('dealer_order_log', ['order_id' => $o['id'], 'from_status' => $o['status'], 'to_status' => $to, 'employee_id' => $this->userId, 'note' => $note]);
+    }
+
+    /**
+     * Bước chân tay của Kho vận do Kinh doanh / CEO bấm thay (kho báo miệng): ghi rõ vào lịch sử đơn.
+     */
+    private function onBehalf($note = null)
+    {
+        if ($this->role === 'delivery') {
+            return $note;
+        }
+        $who = $this->role === 'admin' ? 'CEO' : 'Kinh doanh';
+        return ($note ? $note . ' · ' : '') . $who . ' xác nhận thay kho (theo báo của kho)';
     }
 
     private function orderResult($message, $code)
@@ -1156,14 +1316,14 @@ class AgrimacService
             }
             $this->update('dealer_order', ['total_cost' => $cost], ['id' => $o['id']]);
             $partQty = array_sum(array_column(array_filter($o['items'], function ($it) { return $it['item_type'] === 'part'; }), 'qty'));
-            $label = 'xuất ' . array_sum(array_column($machines, 'qty')) . ' máy' . ($partQty ? ' + ' . $partQty . ' linh kiện' : '') . ', sinh serial bảo hành — chờ nhân viên giao hàng gửi đi';
+            $label = 'xuất ' . array_sum(array_column($machines, 'qty')) . ' máy' . ($partQty ? ' + ' . $partQty . ' linh kiện' : '') . ', sinh serial bảo hành — chờ kho gửi nhà xe';
         } elseif ($o['type'] === 'warranty') {
             $current = $this->orderParts($o);
             if (!$current) {
                 throw new Invalid([], 'Đơn bảo hành chưa có linh kiện');
             }
             $v = $this->writeVoucher('export', 'warranty', -1, $this->partLines($current), $extra);
-            $label = 'xuất linh kiện bảo hành — chờ nhân viên giao hàng gửi đi';
+            $label = 'xuất linh kiện bảo hành — chờ kho gửi nhà xe';
         } else {
             $totalUnits = array_sum(array_column($o['items'], 'qty'));
             $cost = $this->writeOrderParts($o, $parts, $totalUnits);
@@ -1171,7 +1331,7 @@ class AgrimacService
             $v = $this->writeVoucher('export', 'assembly_issue', -1, $this->partLines($this->orderParts($o)), $extra);
             $label = 'xuất ' . count($parts) . ' loại linh kiện — chờ bộ phận lắp ráp nhận';
         }
-        $this->setOrderStatus($o, 'exported', ['exporter_id' => $this->userId, 'exported_at' => $date . ' ' . date('H:i:s')], 'Phiếu ' . $v['code']);
+        $this->setOrderStatus($o, 'exported', ['exporter_id' => $this->userId, 'exported_at' => $date . ' ' . date('H:i:s')], $this->onBehalf('Phiếu ' . $v['code']));
         return $this->orderResult('✓ Phiếu ' . $v['code'] . ': ' . $label, $o['code']);
     }
 
@@ -1331,9 +1491,10 @@ class AgrimacService
         if ($this->role === 'delivery') {
             $deliveryId = $this->userId;
         } else {
+            // Kinh doanh / CEO bấm thay: chọn nhân viên kho đã đi gửi (tính hoa hồng giao hàng)
             $deliveryId = $this->employeeByName($d['delivery'] ?? '', 'delivery');
             if (!$deliveryId) {
-                $errors['delivery'] = 'Vui lòng chọn nhân viên giao hàng';
+                $errors['delivery'] = 'Vui lòng chọn nhân viên kho đã gửi hàng';
             }
         }
         $date = !empty($d['shipDate']) ? $this->isoDate($d['shipDate'], 'shipDate', $errors) : date('Y-m-d');
@@ -1356,7 +1517,7 @@ class AgrimacService
         $this->setOrderStatus($o, 'shipping', [
             'carrier_id' => $carrierId, 'delivery_id' => $deliveryId, 'shipped_at' => $date . ' ' . date('H:i:s'),
             'ship_images' => $images ? json_encode(array_values($images)) : null, 'delivery_note' => $this->str($d, 'note', 500) ?: null,
-        ]);
+        ], $this->onBehalf());
         $carrier = (new Query())->select('name')->from('carrier')->where(['id' => $carrierId])->scalar($this->db);
         return $this->orderResult('✓ Đã gửi ' . $o['code'] . ' qua nhà xe ' . $carrier . ($images ? ' · ' . count($images) . ' ảnh' : ''), $o['code']);
     }
@@ -1398,7 +1559,8 @@ class AgrimacService
             'received_by' => $this->userId, 'delivered_at' => $date . ' ' . date('H:i:s'),
         ], $this->str($d, 'note', 300) ?: null);
         $msg = '✓ ' . $o['code'] . ': khách đã nhận hàng';
-        if ($o['type'] === 'new' && $o['dealer_id']) {
+        // Số tiền chỉ báo cho vai trò được xem giá (Kho vận bấm cũng không thấy)
+        if ($o['type'] === 'new' && $o['dealer_id'] && D::canSeePrice($this->role)) {
             $msg .= $debt > 0 ? ' · ghi nợ ' . D::money($debt) : ' · đã thanh toán đủ';
         }
         return $this->orderResult($msg, $o['code']);
@@ -1428,7 +1590,7 @@ class AgrimacService
         $now = date('Y-m-d H:i:s');
         $minutes = (int)round((strtotime($now) - strtotime($o['started_at'])) / 60);
         $this->setOrderStatus($o, 'assembled', ['finished_at' => $now], 'Thời gian lắp: ' . self::duration($minutes));
-        return $this->orderResult('✓ ' . $o['code'] . ' lắp xong sau ' . self::duration($minutes) . ' — chờ kế toán nhập kho', $o['code']);
+        return $this->orderResult('✓ ' . $o['code'] . ' lắp xong sau ' . self::duration($minutes) . ' — chờ kho nhập kho', $o['code']);
     }
 
     public static function duration($minutes)
@@ -1453,7 +1615,7 @@ class AgrimacService
         }
         $now = date('Y-m-d H:i:s');
         $v = $this->writeVoucher('import', 'assembly_finish', 1, $lines, ['order_id' => $o['id'], 'note' => 'Nhập máy lắp xong ' . $o['code']]);
-        $this->setOrderStatus($o, 'delivered', ['stocked_at' => $now, 'stocked_by' => $this->userId], 'Phiếu ' . $v['code']);
+        $this->setOrderStatus($o, 'delivered', ['stocked_at' => $now, 'stocked_by' => $this->userId], $this->onBehalf('Phiếu ' . $v['code']));
         return $this->orderResult('✓ Phiếu ' . $v['code'] . ': nhập ' . $units . ' máy thành phẩm vào kho', $o['code']);
     }
 

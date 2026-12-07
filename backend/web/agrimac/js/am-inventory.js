@@ -9,7 +9,25 @@
     var categories = inv.categories || [], partCategories = inv.partCategories || [], txs = inv.transactions || [];
     var selected = { supplier: suppliers.length ? suppliers[0].id : '' };
     /** Bảng dòng của phiếu nhập: máy + linh kiện, có đơn giá (gợi ý = giá vốn hiện tại) */
-    var IMPORT_LINES = { kinds: ['product', 'part'], price: true, priceOf: function (kind, item) { return item.cost || ''; } };
+    var IMPORT_LINES = { kinds: ['product', 'part'], price: true, priceOf: function (kind, item) { return item.cost || ''; }, onChange: function () { renderPaySum(); } };
+
+    /* Thanh toán NCC khi nhập: ghi nợ cả phiếu / trả đủ / trả trước một phần */
+    function importTotal() {
+        return AM.lx.read($('#am-imp-lines .am-lx')).lines.reduce(function (t, l) { return t + (+l.qty || 0) * (+l.price || 0); }, 0);
+    }
+
+    function payMode() { return $('input[name="am-imp-paymode"]:checked').val() || 'debt'; }
+
+    function renderPaySum() {
+        var mode = payMode(), total = importTotal(), paid = mode === 'paid' ? total : mode === 'partial' ? (+$('#am-imp-paid').val() || 0) : 0;
+        $('#am-imp-pay-detail').toggleClass('am-hidden', mode === 'debt');
+        $('#am-imp-paid').closest('.am-field').toggleClass('am-hidden', mode !== 'partial');
+        $('#am-imp-pay').toggleClass('am-hidden', !selected.supplier);
+        var sup = byId(suppliers, selected.supplier);
+        $('#am-imp-pay-sum').html(total ? 'Tổng phiếu <b style="color:#1a2035">' + AM.money(total) + '</b> · trả ngay <b style="color:#059669">' + AM.money(Math.min(paid, total)) +
+            '</b> · ghi nợ NCC <b style="color:#b45309">' + AM.money(Math.max(0, total - paid)) + '</b>' +
+            (sup ? ' · ' + AM.esc(sup.name) + ' đang nợ <b>' + AM.money(sup.debt || 0) + '</b>' : '') : '');
+    }
     var TOGGLE_TEXT = { product: '+ Tạo sản phẩm mới', part: '+ Tạo linh kiện mới', supplier: '+ Tạo NCC mới' };
 
     function byId(list, id) {
@@ -37,8 +55,8 @@
                 '<td style="font-size:12px;color:#6b7280">' + AM.esc(cat ? cat.name.split('(')[0].trim() : '') + '</td>' +
                 '<td style="font-size:12px">' + (sup ? AM.esc(sup.name) : '<span style="color:#d1d5db">—</span>') + '</td>' +
                 '<td><span style="font-weight:800;color:' + stockColor(p.stock, low) + ';font-size:15px">' + p.stock + '</span><span style="font-size:11px;color:#9ca3af"> chiếc</span></td>' +
-                '<td style="font-size:12px">' + AM.money(p.cost) + '</td>' +
-                '<td><span style="font-weight:700;color:#059669">' + AM.money(p.stock * p.cost) + '</span></td>' +
+                '<td class="am-price" style="font-size:12px">' + AM.money(p.cost) + '</td>' +
+                '<td class="am-price"><span style="font-weight:700;color:#059669">' + AM.money(p.stock * p.cost) + '</span></td>' +
                 '<td>' + stockBadge(p.stock, low) + '</td></tr>';
         }).join('') || '<tr><td colspan="8" class="am-empty" style="padding:24px">Không có sản phẩm phù hợp</td></tr>');
         $('#am-stock-total').text(AM.money(stockValue));
@@ -80,10 +98,10 @@
                 '<td style="font-size:12px">' + AM.esc(p.unit) + '</td>' +
                 '<td><span style="font-weight:800;color:' + stockColor(p.stock, low) + ';font-size:15px">' + p.stock + '</span><span style="font-size:11px;color:#9ca3af"> ' + AM.esc(p.unit) + '</span></td>' +
                 '<td style="font-size:12px;color:#6b7280">' + (p.minStock || 0) + '</td>' +
-                '<td style="font-size:12px">' + AM.money(p.cost) + '</td>' +
-                '<td><span style="font-weight:700;color:#0ea5e9">' + AM.money(p.stock * p.cost) + '</span></td>' +
+                '<td class="am-price" style="font-size:12px">' + AM.money(p.cost) + '</td>' +
+                '<td class="am-price"><span style="font-weight:700;color:#0ea5e9">' + AM.money(p.stock * p.cost) + '</span></td>' +
                 '<td>' + stockBadge(p.stock, low) + '</td>' +
-                '<td><button class="am-btn am-btn-sm" data-edit-part="' + p.id + '" style="background:#f1f5f9;color:#374151">Sửa</button></td></tr>';
+                '<td class="am-kd-only"><button class="am-btn am-btn-sm" data-edit-part="' + p.id + '" style="background:#f1f5f9;color:#374151">Sửa</button></td></tr>';
         }).join(''));
         $('#am-part-total').text(AM.money(parts.reduce(function (s, p) { return s + p.stock * p.cost; }, 0)));
     }
@@ -97,8 +115,8 @@
                 '<td style="font-weight:600">' + AM.esc(t.prod) + '</td>' +
                 '<td style="text-align:center;font-weight:700">' + (imp ? '+' : '-') + ' ' + t.qty + '</td>' +
                 '<td style="font-size:12px;color:#6b7280">' + AM.esc(t.ref) + '</td>' +
-                '<td style="font-size:12px">' + AM.money(t.price) + '</td>' +
-                '<td><span style="font-weight:700;color:' + (imp ? '#2563eb' : '#7c3aed') + '">' + AM.money(t.qty * t.price) + '</span></td>' +
+                '<td class="am-price" style="font-size:12px">' + AM.money(t.price) + '</td>' +
+                '<td class="am-price"><span style="font-weight:700;color:' + (imp ? '#2563eb' : '#7c3aed') + '">' + AM.money(t.qty * t.price) + '</span></td>' +
                 '<td style="color:#9ca3af;font-size:12px">' + AM.esc(t.date) + '</td>' +
                 '<td style="font-size:11px;color:#6b7280;max-width:180px">' + AM.esc([EXPORT_REASONS[t.reason], t.note].filter(Boolean).join(' · ')) + '</td></tr>';
         }).join(''));
@@ -285,7 +303,10 @@
         $('[data-action="new-part"]').on('click', function () { openPartForm(null); });
         $('#am-part-rows').on('click', '[data-edit-part]', function () { openPartForm(byId(parts, $(this).data('edit-part'))); });
         $('[data-action="new-export"]').on('click', openExportForm);
-        $('#am-imp-supplier').on('change', function () { selected.supplier = this.value; });
+        $('#am-imp-supplier').on('change', function () { selected.supplier = this.value; renderPaySum(); });
+        $('input[name="am-imp-paymode"]').on('change', renderPaySum);
+        $('#am-imp-paid').on('input', renderPaySum);
+        renderPaySum();
 
         $(document).on('click', '[data-toggle-panel]', function () {
             var name = $(this).data('toggle-panel');
@@ -337,19 +358,31 @@
             $field.removeClass('has-error').find('.am-field-error').text('');
             var err = r.error || (!r.lines.length ? 'Vui lòng thêm ít nhất một dòng hàng' : '');
             if (err) return $field.addClass('has-error').find('.am-field-error').text(err);
+            var $pay = $('#am-imp-pay');
+            $pay.find('.am-field').removeClass('has-error').find('.am-field-error').text('');
+            if (payMode() === 'partial' && !(+$('#am-imp-paid').val() > 0)) {
+                return $pay.find('[data-field="paidAmount"]').addClass('has-error').find('.am-field-error').text('Vui lòng nhập số tiền trả trước');
+            }
             $btn.prop('disabled', true);
-            AM.api('stock.import', { lines: r.lines, supplierId: selected.supplier, date: $('#am-imp-date').val(), note: $('#am-imp-note').val() })
+            AM.api('stock.import', {
+                lines: r.lines, supplierId: selected.supplier, date: $('#am-imp-date').val(), note: $('#am-imp-note').val(),
+                payMode: payMode(), paidAmount: $('#am-imp-paid').val(), payMethod: $('#am-imp-method').val()
+            })
                 .done(function (data) {
                     applyInventory(data);
-                    $('#am-imp-note').val('');
+                    $('#am-imp-note, #am-imp-paid').val('');
+                    $('input[name="am-imp-paymode"][value="debt"]').prop('checked', true);
                     AM.lx.init($impLines, IMPORT_LINES);
                     renderAll();
+                    renderPaySum();
                     showTab('tx');
                 }).fail(function (err) {
-                    if (err.errors && err.errors.lines) {
+                    $.each((err && err.errors) || {}, function (k, msg) {
                         err.handled = true;
-                        $field.addClass('has-error').find('.am-field-error').text(err.errors.lines);
-                    }
+                        if (k === 'lines') $field.addClass('has-error').find('.am-field-error').text(msg);
+                        else if ($pay.find('[data-field="' + k + '"]').length) $pay.find('[data-field="' + k + '"]').addClass('has-error').find('.am-field-error').text(msg);
+                        else AM.toast('⚠ ' + msg, false);
+                    });
                 }).always(function () { $btn.prop('disabled', false); });
         });
     });

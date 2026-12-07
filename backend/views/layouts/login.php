@@ -35,7 +35,7 @@ $this->registerCssFile('@web/agrimac/css/agrimac.css');
         <ul class="am-login-points">
             <li>📋 Đơn hàng đại lý: duyệt, lắp ráp, xuất kho, giao hàng</li>
             <li>🏗 Tồn kho máy &amp; linh kiện, phiếu nhập/xuất</li>
-            <li>💰 Công nợ đại lý, hoa hồng Sale &amp; giao hàng</li>
+            <li>💰 Công nợ đại lý &amp; nhà cung cấp, hoa hồng</li>
             <li>🛡 Bảo hành điện tử theo serial &amp; mã QR</li>
         </ul>
         <div class="am-login-foot"><?= date('Y') ?> © <?= Html::encode(Yii::$app->name) ?> CMS</div>

@@ -32,7 +32,7 @@ $label = function ($text, $color = '#374151', $size = 12, $weight = 700, $mb = 5
         <button class="am-tab active" data-tab="stock">📦 Tồn kho máy</button>
         <button class="am-tab" data-tab="parts">🔩 Tồn linh kiện</button>
         <button class="am-tab" data-tab="tx">📝 Lịch sử nhập/xuất</button>
-        <button class="am-tab" data-tab="import">📥 Nhập kho mới</button>
+        <button class="am-tab am-kd-only" data-tab="import">📥 Nhập kho mới</button>
     </div>
 
     <div data-tab-group="inv" data-tab-pane="stock">
@@ -41,9 +41,9 @@ $label = function ($text, $color = '#374151', $size = 12, $weight = 700, $mb = 5
         </div>
         <div class="am-card" style="overflow:hidden">
         <table class="am-table">
-            <thead><tr><th>Mã SP</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Nhà cung cấp</th><th>Tồn kho</th><th>Đơn giá vốn</th><th>Giá trị tồn</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th>Mã SP</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Nhà cung cấp</th><th>Tồn kho</th><th class="am-price">Đơn giá vốn</th><th class="am-price">Giá trị tồn</th><th>Trạng thái</th></tr></thead>
             <tbody id="am-stock-rows"></tbody>
-            <tfoot><tr>
+            <tfoot class="am-price"><tr>
                 <td colspan="6" style="font-weight:700;font-size:13px">Tổng giá trị tồn kho (toàn bộ sản phẩm)</td>
                 <td id="am-stock-total" style="font-weight:900;font-size:15px;color:#059669"></td>
                 <td></td>
@@ -56,13 +56,13 @@ $label = function ($text, $color = '#374151', $size = 12, $weight = 700, $mb = 5
     <div data-tab-group="inv" data-tab-pane="parts" class="am-hidden">
         <div class="am-toolbar-end" style="gap:8px">
             <select id="am-part-filter" class="am-input" style="width:200px"></select>
-            <button class="am-btn" data-action="new-part">+ Thêm linh kiện</button>
+            <button class="am-btn am-kd-only" data-action="new-part">+ Thêm linh kiện</button>
         </div>
         <div class="am-card" style="overflow:hidden">
         <table class="am-table">
-            <thead><tr><th>Mã LK</th><th>Tên linh kiện</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn kho</th><th>Tồn tối thiểu</th><th>Đơn giá vốn</th><th>Giá trị tồn</th><th>Trạng thái</th><th></th></tr></thead>
+            <thead><tr><th>Mã LK</th><th>Tên linh kiện</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn kho</th><th>Tồn tối thiểu</th><th class="am-price">Đơn giá vốn</th><th class="am-price">Giá trị tồn</th><th>Trạng thái</th><th class="am-kd-only"></th></tr></thead>
             <tbody id="am-part-rows"></tbody>
-            <tfoot><tr>
+            <tfoot class="am-price"><tr>
                 <td colspan="7" style="font-weight:700;font-size:13px">Tổng giá trị tồn linh kiện</td>
                 <td id="am-part-total" style="font-weight:900;font-size:15px;color:#0ea5e9"></td>
                 <td colspan="2"></td>
@@ -76,17 +76,17 @@ $label = function ($text, $color = '#374151', $size = 12, $weight = 700, $mb = 5
             <select id="am-tx-filter" class="am-input" style="width:180px">
                 <option value="">Tất cả phiếu</option><option value="import">📥 Chỉ phiếu nhập</option><option value="export">📤 Chỉ phiếu xuất</option>
             </select>
-            <button class="am-btn" data-action="new-export" style="background:#7c3aed;color:#fff">📤 Tạo phiếu xuất</button>
+            <button class="am-btn am-kd-only" data-action="new-export" style="background:#7c3aed;color:#fff">📤 Tạo phiếu xuất</button>
         </div>
         <div class="am-card" style="overflow:hidden">
         <table class="am-table">
-            <thead><tr><th>Mã phiếu</th><th>Loại</th><th>Hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Tham chiếu</th><th>Đơn giá</th><th>Thành tiền</th><th>Ngày</th><th>Lý do / ghi chú</th></tr></thead>
+            <thead><tr><th>Mã phiếu</th><th>Loại</th><th>Hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Tham chiếu</th><th class="am-price">Đơn giá</th><th class="am-price">Thành tiền</th><th>Ngày</th><th>Lý do / ghi chú</th></tr></thead>
             <tbody id="am-tx-rows"></tbody>
         </table>
         </div>
     </div>
 
-    <div data-tab-group="inv" data-tab-pane="import" class="am-hidden" style="display:flex;gap:16px;align-items:flex-start">
+    <div data-tab-group="inv" data-tab-pane="import" class="am-hidden am-split am-kd-only" style="display:flex;gap:16px;align-items:flex-start">
         <div class="am-card-lg" style="padding:24px;flex:1;min-width:0">
             <div class="am-section-title">📥 Tạo phiếu nhập kho</div>
 
@@ -193,6 +193,28 @@ $label = function ($text, $color = '#374151', $size = 12, $weight = 700, $mb = 5
                         <button type="button" data-toggle-panel="supplier" data-close="1" class="am-cancel">Hủy</button>
                     </div>
                 </div>
+            </div>
+
+            <div style="margin-bottom:14px" id="am-imp-pay">
+                <?= $label('Thanh toán nhà cung cấp') ?>
+                <div class="am-imp-pay-modes">
+                    <label><input type="radio" name="am-imp-paymode" value="debt" checked> 📒 Ghi nợ cả phiếu</label>
+                    <label><input type="radio" name="am-imp-paymode" value="paid"> ✓ Đã trả đủ</label>
+                    <label><input type="radio" name="am-imp-paymode" value="partial"> ½ Trả trước một phần</label>
+                </div>
+                <div id="am-imp-pay-detail" class="am-hidden" style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+                    <div class="am-field" data-field="paidAmount" style="flex:1;min-width:160px">
+                        <?= $label('Số tiền trả trước (đ)', '#374151', 11, 600, 3) ?>
+                        <input id="am-imp-paid" type="text" inputmode="numeric" autocomplete="off" class="am-input am-money" placeholder="0">
+                        <div class="am-field-error"></div>
+                    </div>
+                    <div class="am-field" data-field="payMethod" style="width:170px">
+                        <?= $label('Hình thức', '#374151', 11, 600, 3) ?>
+                        <select id="am-imp-method" class="am-input"><?php foreach (\backend\components\AgrimacData::PAID_METHODS as $pm): ?><option value="<?= $pm ?>"><?= $pm ?></option><?php endforeach; ?></select>
+                        <div class="am-field-error"></div>
+                    </div>
+                </div>
+                <div id="am-imp-pay-sum" style="font-size:12px;color:#6b7280;margin-top:6px"></div>
             </div>
 
             <div style="margin-bottom:14px">

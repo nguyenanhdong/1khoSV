@@ -7,7 +7,7 @@
     var state = { selected: null, search: '' };
 
     var canManage = function () { return AM.can('admin', 'sale'); };
-    var canCollect = function () { return AM.can('admin', 'kt_congno'); };
+    var canCollect = function () { return AM.can('admin', 'sale'); };
     var canOrder = function () { return AM.canOpen('orders') && AM.can('admin', 'sale'); };
 
     function byId(id) {

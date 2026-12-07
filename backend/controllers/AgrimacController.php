@@ -65,17 +65,36 @@ class AgrimacController extends Controller
             return false;
         }
 
-        $actionPages = ['accounting-export' => 'accounting', 'upload-image' => 'products', 'upload-ship-image' => 'orders', 'api' => 'dashboard', 'lookup' => 'dashboard'];
-        $page = $actionPages[$action->id] ?? $action->id;
-        if (!D::canAccess($role, $page)) {
-            $this->redirect(['dashboard']);
+        // api / lookup: quyền kiểm tra theo từng thao tác (AgrimacService::OPS) và lọc giá theo vai trò
+        $actionPages = ['accounting-export' => 'accounting', 'upload-image' => 'products', 'upload-ship-image' => 'orders', 'api' => null, 'lookup' => null];
+        $page = array_key_exists($action->id, $actionPages) ? $actionPages[$action->id] : $action->id;
+        if ($page !== null && !D::canAccess($role, $page)) {
+            $this->redirect(['/agrimac/' . D::homePage($role)]);
             return false;
         }
+        $page = $page ?? D::homePage($role);
 
         $this->view->params['amRole'] = $role;
         $this->view->params['amCanSwitchRole'] = AgrimacAuth::isSuperAdmin();
         $this->view->params['amPage'] = $page;
         return true;
+    }
+
+    /** Kho vận / Lắp ráp không được xem giá: lọc khoá tiền khỏi mọi dữ liệu gửi xuống trình duyệt */
+    private function canSeePrice()
+    {
+        return D::canSeePrice($this->view->params['amRole'] ?? null);
+    }
+
+    public function render($view, $params = [])
+    {
+        if (!$this->canSeePrice()) {
+            // Biến view là tiền (VD $stockValue) → null; biến khác lọc đệ quy
+            foreach ($params as $key => $value) {
+                $params[$key] = in_array($key, R::PRICE_KEYS, true) ? null : R::hidePrices($value);
+            }
+        }
+        return parent::render($view, $params);
     }
 
     /** Endpoint ghi dữ liệu duy nhất: POST op + data (JSON). */
@@ -104,11 +123,24 @@ class AgrimacController extends Controller
             Yii::$app->response->statusCode = 500;
             return ['status' => false, 'message' => 'Lỗi máy chủ, thao tác chưa được lưu. Vui lòng thử lại.'];
         }
-        return ['status' => true, 'message' => $result['message'], 'data' => $result['data']];
+        return ['status' => true, 'message' => $result['message'], 'data' => $this->canSeePrice() ? $result['data'] : R::hidePrices($result['data'])];
     }
 
     /** Đọc dữ liệu có phân trang / gợi ý tìm kiếm (GET, JSON). */
     public function actionLookup($type)
+    {
+        $result = $this->lookup((string)$type);
+        if (!$this->canSeePrice()) {
+            foreach (['rows', 'row'] as $key) {
+                if (isset($result[$key]) && is_array($result[$key])) {
+                    $result[$key] = R::hidePrices($result[$key]);
+                }
+            }
+        }
+        return $result;
+    }
+
+    private function lookup($type)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
         $request = Yii::$app->request;
@@ -190,6 +222,26 @@ class AgrimacController extends Controller
         return $this->render('assembly', ['orders' => $orders]);
     }
 
+    /**
+     * Việc của kho (Kho vận, giao diện điện thoại): đơn chờ xuất kho, chờ gửi nhà xe, đang giao, máy lắp xong chờ nhập kho.
+     * Đơn đã hoàn thành chỉ giữ 3 ngày gần nhất để xem lại.
+     */
+    public function actionWarehouse()
+    {
+        $since = strtotime('-3 days');
+        $orders = array_values(array_filter(R::orders(), function ($o) use ($since) {
+            if (in_array($o['status'], ['confirmed', 'exported', 'shipping', 'assembled'], true)) {
+                return !($o['status'] === 'exported' && $o['type'] === 'assembly');
+            }
+            if ($o['status'] !== 'delivered') {
+                return false;
+            }
+            $at = $o['type'] === 'assembly' ? $o['stockedAt'] : $o['deliveredAt'];
+            return $at && strtotime(str_replace('/', '-', substr($at, 0, 10))) >= $since;
+        }));
+        return $this->render('warehouse', ['orders' => $orders, 'carriers' => R::carriers()]);
+    }
+
     public function actionCarriers()
     {
         return $this->render('carriers', ['carriers' => R::carriers()]);
@@ -206,13 +258,13 @@ class AgrimacController extends Controller
         return $this->render('reports', ['report' => R::reports($from, $to)]);
     }
 
-    /** Ảnh gửi hàng (nhân viên giao hàng): nén còn ≤ 2MB, lưu JPEG theo tháng */
+    /** Ảnh gửi hàng (Kho vận, hoặc Kinh doanh xác nhận thay): nén còn ≤ 2MB, lưu JPEG theo tháng */
     public function actionUploadShipImage()
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
-        if (!in_array($this->view->params['amRole'], ['admin', 'delivery'], true)) {
+        if (!in_array($this->view->params['amRole'], ['admin', 'sale', 'delivery'], true)) {
             Yii::$app->response->statusCode = 403;
-            return ['status' => false, 'message' => 'Chỉ nhân viên giao hàng được tải ảnh gửi hàng'];
+            return ['status' => false, 'message' => 'Chỉ Kho vận / Kinh doanh được tải ảnh gửi hàng'];
         }
         $file = UploadedFile::getInstanceByName('file');
         if ($file !== null && in_array($file->error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {

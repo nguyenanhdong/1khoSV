@@ -18,6 +18,7 @@ if ($market) {
     $this->registerJsFile('@web/agrimac/js/am-market-orders.js', ['depends' => AgrimacAsset::class]);
 }
 $height = $market ? 'calc(100vh - 176px)' : 'calc(100vh - 130px)';
+$canPrice = \backend\components\AgrimacData::canSeePrice($this->params['amRole']);
 ?>
 <?php if ($market): ?>
 <div class="am-tabs" id="am-order-scope">
@@ -26,24 +27,24 @@ $height = $market ? 'calc(100vh - 176px)' : 'calc(100vh - 130px)';
 </div>
 <?php endif; ?>
 
-<div id="am-scope-dealer" style="display:flex;gap:14px;height:<?= $height ?>;overflow:hidden">
+<div id="am-scope-dealer" class="am-split" style="display:flex;gap:14px;height:<?= $height ?>;overflow:hidden">
     <div style="flex:1;display:flex;flex-direction:column;min-width:0">
         <div id="am-order-filters" style="display:flex;gap:6px;margin-bottom:11px;flex-wrap:wrap;align-items:center"></div>
         <div class="am-card" style="overflow:auto;flex:1">
             <table class="am-table">
                 <thead><tr>
-                    <th>Loại</th><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>SL</th><th>Giá trị</th>
+                    <th>Loại</th><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>SL</th><?= $canPrice ? '<th>Giá trị</th>' : '' ?>
                     <th>Sale</th><th>Ngày</th><th>Trạng thái</th>
                 </tr></thead>
                 <tbody id="am-order-rows"></tbody>
             </table>
         </div>
     </div>
-    <div id="am-order-detail" class="am-panel am-hidden" style="width:380px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden"></div>
+    <div id="am-order-detail" class="am-panel am-hidden am-detail" style="width:380px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden"></div>
 </div>
 
 <?php if ($market): ?>
-<div id="am-scope-market" style="display:none;gap:14px;height:<?= $height ?>;overflow:hidden">
+<div id="am-scope-market" class="am-split" style="display:none;gap:14px;height:<?= $height ?>;overflow:hidden">
     <div style="flex:1;display:flex;flex-direction:column;min-width:0">
         <div id="am-market-filters" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center"></div>
         <div style="display:flex;gap:8px;margin-bottom:11px;align-items:center">
@@ -66,6 +67,6 @@ $height = $market ? 'calc(100vh - 176px)' : 'calc(100vh - 130px)';
         </div>
         <div id="am-market-pager" style="margin-top:8px"></div>
     </div>
-    <div id="am-market-detail" class="am-panel am-hidden" style="width:380px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden"></div>
+    <div id="am-market-detail" class="am-panel am-hidden am-detail" style="width:380px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden"></div>
 </div>
 <?php endif; ?>
