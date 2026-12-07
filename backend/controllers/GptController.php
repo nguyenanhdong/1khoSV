@@ -17,8 +17,8 @@ use backend\components\AgrimacRepo as R;
  * Bảo vệ nhiều lớp:
  *  1. Xác thực HTTP Basic bằng tài khoản + mật khẩu ADMIN của CMS (employee.is_admin = 1 hoặc vai trò admin),
  *     khoá IP 15 phút sau 10 lần sai.
- *  2. Kết nối DB riêng bằng user MySQL chỉ có quyền SELECT trên các bảng / cột cho phép (common/config/db_gpt.php,
- *     tạo bằng `php yii gpt/grants --apply`). Chưa cấu hình → API tắt.
+ *  2. Chỉ dùng bảng / cột cho phép: bộ kiểm tra chặn tên cột ẩn, bảng ngoài danh sách, database khác, SELECT * trên bảng có cột ẩn.
+ *     Tuỳ chọn thêm: user MySQL chỉ đọc riêng (common/config/db_gpt.php, `php yii gpt/grants --apply`) nếu máy chủ cho tạo user.
  *  3. Phiên DB đặt READ ONLY + giới hạn thời gian chạy câu lệnh.
  *  4. Kiểm tra câu SQL: một câu SELECT / WITH, chặn từ khoá ghi / hệ thống.
  *  5. Ghi nhật ký mọi truy vấn: runtime/logs/gpt-query.log.
@@ -86,21 +86,28 @@ class GptController extends Controller
         if ($this->db) {
             return $this->db;
         }
+        // Có user MySQL chỉ đọc riêng (php yii gpt/grants --apply) thì dùng; không thì dùng user của CMS
+        // (vẫn chỉ đọc nhờ phiên READ ONLY + kiểm tra câu lệnh + chặn bảng / cột ẩn).
         $file = Yii::getAlias('@common/config/db_gpt.php');
-        if (!is_file($file)) {
-            throw new HttpException(503, 'API báo cáo chưa được cấu hình kết nối chỉ đọc (common/config/db_gpt.php)');
-        }
-        $cfg = require $file;
-        if (strcasecmp($cfg['username'] ?? '', 'root') === 0) {
-            throw new HttpException(503, 'Kết nối báo cáo không được dùng user root — tạo user chỉ đọc bằng `php yii gpt/grants --apply`');
-        }
+        $cfg = is_file($file) ? require $file : require Yii::getAlias('@common/config/db.php');
+        unset($cfg['class']);
         $cfg['class'] = Connection::class;
         $cfg['emulatePrepare'] = true; // cho phép dùng lại :from / :to nhiều lần trong một câu
         $cfg['enableSchemaCache'] = false;
         $seconds = self::STATEMENT_SECONDS;
         $cfg['on afterOpen'] = function ($event) use ($seconds) {
             $event->sender->createCommand('SET SESSION TRANSACTION READ ONLY')->execute();
-            $event->sender->createCommand("SET SESSION max_statement_time = {$seconds}")->execute();
+            // Bỏ ANSI_QUOTES để "..." luôn là chuỗi (bộ kiểm tra coi nội dung trong nháy kép là chuỗi)
+            $event->sender->createCommand("SET SESSION sql_mode = REPLACE(@@SESSION.sql_mode, 'ANSI_QUOTES', '')")->execute();
+            // Giới hạn thời gian chạy: MariaDB (giây) hoặc MySQL (mili giây, chỉ áp dụng SELECT)
+            try {
+                $event->sender->createCommand("SET SESSION max_statement_time = {$seconds}")->execute();
+            } catch (\Exception $e) {
+                try {
+                    $event->sender->createCommand('SET SESSION max_execution_time = ' . ($seconds * 1000))->execute();
+                } catch (\Exception $e2) {
+                }
+            }
             $event->sender->createCommand("SET SESSION time_zone = '+07:00'")->execute();
         };
         return $this->db = Yii::createObject($cfg);
@@ -109,7 +116,7 @@ class GptController extends Controller
     /** Tổng quan hệ thống, quy tắc SQL, danh sách bảng, quan hệ, mẫu báo cáo */
     public function actionGuide()
     {
-        $columns = G::columns($this->db());
+        $columns = G::columns(Yii::$app->db);
         $tables = [];
         foreach (G::TABLES as $name => $t) {
             if (isset($columns[$name])) {
@@ -133,7 +140,7 @@ class GptController extends Controller
     public function actionColumns($tables = '')
     {
         $want = array_filter(array_map('trim', explode(',', (string)$tables)));
-        $columns = G::columns($this->db());
+        $columns = G::columns(Yii::$app->db);
         $out = [];
         foreach ($want ?: array_keys($columns) as $t) {
             if (!isset($columns[$t])) {
@@ -150,7 +157,7 @@ class GptController extends Controller
     {
         Yii::$app->response->format = Response::FORMAT_RAW;
         Yii::$app->response->headers->set('Content-Type', 'text/markdown; charset=UTF-8');
-        return G::markdown($this->db());
+        return G::markdown(Yii::$app->db);
     }
 
     public function actionReports()
@@ -184,7 +191,7 @@ class GptController extends Controller
             throw new HttpException(405, 'Dùng POST với JSON {"sql": "SELECT ..."}');
         }
         $sql = trim((string)$req->post('sql', ''));
-        if ($err = G::validateSql($sql)) {
+        if ($err = G::validateSql($sql, G::guard(Yii::$app->db))) {
             $this->audit("REJECT {$err} | " . $this->oneLine($sql));
             throw new HttpException(400, $err);
         }

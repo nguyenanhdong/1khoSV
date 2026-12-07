@@ -9,8 +9,10 @@ ChatGPT đọc số liệu 1Kho qua một API **chỉ đọc**:
 | Lớp | Cách làm |
 |---|---|
 | Đăng nhập | HTTP Basic bằng **tài khoản và mật khẩu admin** của CMS (`is_admin = 1`). Tài khoản không phải admin bị từ chối. Sai 10 lần thì khoá IP 15 phút. |
-| Quyền DB | API dùng user MySQL riêng là `gpt_readonly`. User này **chỉ có quyền SELECT** trên các bảng và cột được phép. Có ai gửi INSERT, UPDATE hay DELETE thì MySQL cũng từ chối. |
-| Phiên DB | Phiên chạy `READ ONLY`. Mỗi câu lệnh chạy tối đa 20 giây. |
+| Chỉ đọc | Phiên DB đặt `READ ONLY`, nên MariaDB/MySQL tự từ chối mọi lệnh ghi (đã thử: lỗi 1792). |
+| Bảng / cột ẩn | Câu lệnh có tên cột bị ẩn, bảng ngoài danh sách hoặc database khác đều bị từ chối. `SELECT *` trên bảng có cột ẩn cũng bị chặn. |
+| Tuỳ chọn | Nếu máy chủ cho tạo user MySQL, chạy `php yii gpt/grants --apply` để thêm user chỉ có quyền SELECT theo cột. Shared hosting không cần bước này. |
+| Thời gian | Mỗi câu lệnh chạy tối đa 20 giây. |
 | Kiểm tra câu lệnh | Chỉ nhận **một** câu SELECT hoặc WITH. Câu có comment, `INTO OUTFILE`, `SLEEP`, `LOAD_FILE`, `FOR UPDATE` hay truy vấn bảng hệ thống đều bị chặn. |
 | Giới hạn | Mỗi lần trả về tối đa 500 dòng và khoảng 90 KB. |
 | Nhật ký | Mọi truy vấn đều được ghi lại, cả câu bị chặn: `backend/runtime/logs/gpt-query.log`. |
@@ -21,7 +23,7 @@ ChatGPT đọc số liệu 1Kho qua một API **chỉ đọc**:
 - SĐT và địa chỉ của đại lý, NCC và nhà xe.
 - Các bảng `config`, ngân hàng, ví, thông báo, lịch sử và địa chỉ giao hàng của khách sàn.
 
-Danh sách bảng nằm trong `backend/components/GptSchema.php` (`TABLES`). Muốn mở thêm bảng hay cột thì sửa ở đó rồi chạy lại bước 2.3.
+Danh sách bảng nằm trong `backend/components/GptSchema.php` (`TABLES`). Muốn mở thêm bảng hay cột thì sửa ở đó. Danh sách chặn tự cập nhật sau tối đa 10 phút. Nếu có dùng `db_gpt.php` thì chạy lại `php yii gpt/grants --apply`.
 
 > ⚠ Số liệu kinh doanh mà GPT đọc được sẽ được gửi sang OpenAI để xử lý. Số liệu đó gồm doanh thu, công nợ, tên đại lý, tên khách và tên nhân viên.
 
@@ -29,15 +31,8 @@ Danh sách bảng nằm trong `backend/components/GptSchema.php` (`TABLES`). Mu�
 
 1. **Cần tên miền có HTTPS.** ChatGPT chỉ gọi được API qua `https://`. Server thật: `https://api.1kho.com.vn` (đã có HTTPS).
 2. Upload code lên server, gồm cả `backend/web/.htaccess`. File này có dòng chuyển header `Authorization` sang PHP.
-3. Tạo user MySQL chỉ đọc. Chạy trên server:
-   ```bash
-   php yii gpt/grants            # xem trước các câu lệnh
-   php yii gpt/grants --apply    # tạo user gpt_readonly + ghi common/config/db_gpt.php
-   ```
-   - Tài khoản trong `common/config/db.php` phải có quyền `CREATE USER` và `GRANT`.
-   - Nếu MySQL ở máy khác, thêm `--hosts=<ip web server>`.
-   - `db_gpt.php` đã nằm trong gitignore. Không commit file này.
-   - Chạy lại lệnh khi sửa `GptSchema::TABLES` hoặc khi DB thêm cột mới.
+3. **Không cần cấu hình DB thêm.** API dùng user DB của CMS trong `common/config/db.php`.
+   - Nếu máy chủ cho tạo user MySQL (không phải shared hosting), có thể chạy `php yii gpt/grants --apply` để thêm một lớp bảo vệ ở tầng MySQL. Lệnh này tạo `common/config/db_gpt.php`, API sẽ tự dùng file đó.
 4. Kiểm tra:
    ```bash
    curl -u <admin>:<matkhau> https://api.1kho.com.vn/gpt/report?key=tong_quan

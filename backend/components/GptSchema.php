@@ -358,10 +358,11 @@ SELECT 'Chi hoa hồng', method, COUNT(*), -SUM(amount) FROM commission_payout W
     }
 
     /**
-     * Kiểm tra câu SQL chỉ đọc (lớp bảo vệ thứ 2 — lớp chính là quyền SELECT của user MySQL).
+     * Kiểm tra câu SQL: chỉ đọc + chỉ dùng bảng / cột được phép.
+     * @param array|null $guard kết quả guard(): tên cột ẩn, bảng không được phép, database khác
      * @return string|null thông báo lỗi, null nếu hợp lệ
      */
-    public static function validateSql($sql)
+    public static function validateSql($sql, array $guard = null)
     {
         $sql = trim((string)$sql);
         if ($sql === '') {
@@ -380,11 +381,58 @@ SELECT 'Chi hoa hồng', method, COUNT(*), -SUM(amount) FROM commission_payout W
         if (!preg_match('/^\s*\(?\s*(SELECT|WITH)\b/i', $bare)) {
             return 'Chỉ cho phép câu SELECT (hoặc WITH ... SELECT)';
         }
-        $deny = '/\b(INSERT|UPDATE|DELETE|REPLACE|MERGE|UPSERT|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|CALL|EXEC|EXECUTE|PREPARE|DEALLOCATE|HANDLER|LOAD|LOCK|UNLOCK|SET|DO|INTO|OUTFILE|DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|SHUTDOWN|KILL|FLUSH|PROCEDURE|SHARE)\b|FOR\s+UPDATE|@@|\b(information_schema|mysql|performance_schema|sys)\s*\./i';
+        $deny = '/\b(INSERT|UPDATE|DELETE|REPLACE|MERGE|UPSERT|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|CALL|EXEC|EXECUTE|PREPARE|DEALLOCATE|HANDLER|LOAD|LOCK|UNLOCK|SET|DO|INTO|OUTFILE|DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|SHUTDOWN|KILL|FLUSH|PROCEDURE|SHARE|TABLE|CURRENT_USER|SESSION_USER|SYSTEM_USER|PASSWORD)\b|\bUSER\s*\(|FOR\s+UPDATE|@@|\b(information_schema|mysql|performance_schema|sys)\s*\./i';
         if (preg_match($deny, $bare, $m)) {
             return 'Từ khoá không được phép trong truy vấn chỉ đọc: ' . strtoupper(trim($m[0]));
         }
+        if ($guard) {
+            // So khớp trên tên định danh (bỏ dấu backtick): `employee`.`password` → employee.password
+            $ids = str_replace('`', '', $bare);
+            foreach (['tables' => 'Bảng không được phép truy cập: ', 'cols' => 'Cột bị ẩn, không được truy cập: ', 'dbs' => 'Chỉ truy vấn trong CSDL 1Kho, không dùng database khác: '] as $k => $label) {
+                if ($guard[$k] && preg_match('/(?<![\w$])(' . implode('|', array_map('preg_quote', $guard[$k])) . ')(?![\w$])/i', $ids, $m)) {
+                    return $label . $m[1] . ($k === 'cols' ? ' — bỏ cột này khỏi câu lệnh' : '');
+                }
+            }
+            // SELECT * / t.* trên bảng có cột ẩn → buộc liệt kê cột
+            if (preg_match('/(\bSELECT\s+(?:(?:ALL|DISTINCT|DISTINCTROW|STRAIGHT_JOIN|SQL_\w+)\s+)*|,\s*|\.\s*)\*/i', $ids)
+                && preg_match('/(?<![\w$])(' . implode('|', array_map('preg_quote', $guard['restricted'])) . ')(?![\w$])/i', $ids, $m)) {
+                return 'Bảng ' . $m[1] . ' có cột bị ẩn: không dùng SELECT * — liệt kê tên cột cần lấy';
+            }
+        }
         return null;
+    }
+
+    /**
+     * Danh sách chặn cho validateSql, lấy từ CSDL thật (cache 10 phút):
+     * cols = cột bị ẩn (không trùng tên cột được phép), tables = bảng ngoài danh sách, dbs = database khác,
+     * restricted = bảng có cột ẩn (cấm SELECT *).
+     */
+    public static function guard(Connection $db)
+    {
+        return \Yii::$app->cache->getOrSet(['gpt-guard', md5(serialize([self::TABLES, $db->dsn]))], function () use ($db) {
+            $allowed = self::allowedColumns($db);
+            $allowedCols = [];
+            foreach ($allowed as $cols) {
+                $allowedCols += array_fill_keys($cols, true);
+            }
+            $hidden = [];
+            $restricted = [];
+            foreach ($allowed as $table => $cols) {
+                $diff = array_diff($db->getTableSchema($table, true)->columnNames, $cols);
+                if ($diff) {
+                    $restricted[] = $table;
+                }
+                foreach ($diff as $c) {
+                    if (!isset($allowedCols[$c])) {
+                        $hidden[$c] = true;
+                    }
+                }
+            }
+            $names = array_merge(array_keys($allowedCols), array_keys($allowed));
+            $tables = array_values(array_diff($db->createCommand('SHOW TABLES')->queryColumn(), array_keys($allowed), array_keys($allowedCols)));
+            $dbs = array_values(array_diff($db->createCommand('SHOW DATABASES')->queryColumn(), $names));
+            return ['cols' => array_keys($hidden), 'tables' => $tables, 'dbs' => $dbs, 'restricted' => $restricted];
+        }, 600);
     }
 
     /** Thay chuỗi '...' / "..." bằng '' để kiểm tra từ khoá không bị nhầm với nội dung chuỗi */
@@ -394,8 +442,33 @@ SELECT 'Chi hoa hồng', method, COUNT(*), -SUM(amount) FROM commission_payout W
     }
 
     /**
-     * Câu GRANT cho user MySQL chỉ đọc (cột bị ẩn không được cấp quyền).
-     * @param Connection $db kết nối quản trị để đọc information_schema
+     * Cột được phép của từng bảng (bỏ cột ẩn), theo DB hiện tại của $db.
+     * @return array [table => [col, ...]] theo thứ tự TABLES
+     */
+    public static function allowedColumns(Connection $db)
+    {
+        $all = (new Query())->select(['TABLE_NAME', 'COLUMN_NAME'])->from('information_schema.COLUMNS')
+            ->where(['TABLE_SCHEMA' => new \yii\db\Expression('DATABASE()'), 'TABLE_NAME' => array_keys(self::TABLES)])
+            ->orderBy(['TABLE_NAME' => SORT_ASC, 'ORDINAL_POSITION' => SORT_ASC])->all($db);
+        $byTable = [];
+        foreach ($all as $r) {
+            $byTable[$r['TABLE_NAME']][] = $r['COLUMN_NAME'];
+        }
+        $out = [];
+        foreach (self::TABLES as $table => $t) {
+            if (!isset($byTable[$table])) {
+                continue;
+            }
+            $out[$table] = array_values(array_filter($byTable[$table], function ($c) use ($t) {
+                return (!isset($t['only']) || in_array($c, $t['only'], true)) && !in_array($c, $t['hide'] ?? [], true);
+            }));
+        }
+        return $out;
+    }
+
+    /**
+     * Tuỳ chọn (máy chủ riêng, có quyền CREATE USER): user MySQL chỉ đọc + GRANT SELECT theo cột — thêm lớp bảo vệ ở tầng MySQL.
+     * @param Connection $db kết nối quản trị
      */
     public static function grantSql(Connection $db, $user, $host, $password)
     {
@@ -407,28 +480,18 @@ SELECT 'Chi hoa hồng', method, COUNT(*), -SUM(amount) FROM commission_payout W
             // Thu hồi quyền cũ (nếu có) để danh sách luôn khớp với GptSchema
             "REVOKE ALL PRIVILEGES, GRANT OPTION FROM {$q($user)}@{$q($host)};",
         ];
-        $all = (new Query())->select(['TABLE_NAME', 'COLUMN_NAME'])->from('information_schema.COLUMNS')
-            ->where(['TABLE_SCHEMA' => $schema, 'TABLE_NAME' => array_keys(self::TABLES)])->orderBy(['TABLE_NAME' => SORT_ASC, 'ORDINAL_POSITION' => SORT_ASC])->all($db);
-        $byTable = [];
-        foreach ($all as $r) {
-            $byTable[$r['TABLE_NAME']][] = $r['COLUMN_NAME'];
-        }
-        foreach (self::TABLES as $table => $t) {
-            if (!isset($byTable[$table])) {
-                continue;
-            }
-            $cols = $byTable[$table];
-            $restricted = isset($t['only']) || !empty($t['hide']);
-            if ($restricted) {
-                $cols = array_values(array_filter($cols, function ($c) use ($t) {
-                    return (!isset($t['only']) || in_array($c, $t['only'], true)) && !in_array($c, $t['hide'] ?? [], true);
-                }));
-                $sql[] = 'GRANT SELECT (' . implode(', ', array_map(function ($c) { return "`{$c}`"; }, $cols)) . ") ON `{$schema}`.`{$table}` TO {$q($user)}@{$q($host)};";
-            } else {
-                $sql[] = "GRANT SELECT ON `{$schema}`.`{$table}` TO {$q($user)}@{$q($host)};";
-            }
+        foreach (self::allowedColumns($db) as $table => $cols) {
+            $full = count($cols) === count($db->getTableSchema($table, true)->columnNames);
+            $sql[] = $full
+                ? "GRANT SELECT ON `{$schema}`.`{$table}` TO {$q($user)}@{$q($host)};"
+                : 'GRANT SELECT (' . self::colList($cols) . ") ON `{$schema}`.`{$table}` TO {$q($user)}@{$q($host)};";
         }
         $sql[] = 'FLUSH PRIVILEGES;';
         return $sql;
+    }
+
+    private static function colList(array $cols)
+    {
+        return implode(', ', array_map(function ($c) { return "`{$c}`"; }, $cols));
     }
 }
