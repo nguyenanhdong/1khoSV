@@ -64,6 +64,8 @@ $categoryParent = Category::getListCategoryParent();
                                         ?>                                           
                                     </div>
                                 </div>                             
+                                <?= $form->field($model, 'link')->textInput(['maxlength' => true, 'placeholder' => 'VD: /san-pham hoặc https://...'])->hint('Để trống thì bấm vào banner sẽ mở chuyên mục đã chọn') ?>
+                                <?= $form->field($model, 'alt')->textInput(['maxlength' => true, 'placeholder' => 'VD: Máy cày Kubota L3408 làm ruộng'])->hint('Mô tả nội dung ảnh cho Google và trình đọc màn hình') ?>
                                 <?= $form->field($model, 'description')->textarea(['maxlength' => true]) ?>
                                 <?php // echo $form->field($model, 'is_show_button')->checkbox(['uncheck' => 0, 'value' => 1]); ?>
                             </div>

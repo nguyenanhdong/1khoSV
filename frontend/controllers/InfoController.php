@@ -37,7 +37,9 @@ class InfoController extends Controller
         $this->view->title = 'Thông tin cá nhân';
         $model = Users::findOne(Yii::$app->user->identity->id);
         if ($model->load(Yii::$app->request->post()) && $model->validate()) {
-            if($model->save()){
+            if (Yii::$app->request->post('consent') !== '1') {
+                Yii::$app->session->setFlash('error', 'Vui lòng đồng ý xử lý dữ liệu cá nhân trước khi lưu');
+            } elseif($model->save()){
                 Yii::$app->session->setFlash('success', 'Cập nhật thành công');
                 return $this->redirect(['acc-info']);
             }
@@ -117,7 +119,7 @@ class InfoController extends Controller
                                                 <p>'. $row['product_name'].'</p>
                                                 <div class="flex-item-center">
                                                     <strong>'. HelperController::formatPrice($row['price']).'</strong>
-                                                    <span>-'. $row['percent_discount'].'%</span>
+                                                    '. ($row['percent_discount'] > 0 ? '<span>-' . (int)$row['percent_discount'] . '%</span>' : '') .'
                                                 </div>
                                                 <div class="flex-item-center justify-content-between">
                                                     <p>Số lượng '. $row['quantity'].'</p>

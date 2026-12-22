@@ -39,11 +39,11 @@ use frontend\controllers\HelperController;
                                         <div class="text_desc d-flex flex-column">
                                             <p><?= $row['name'] ?></p>
                                             <div class="flex-item-center">
-                                                <strong><?= HelperController::formatPrice($row['price']) ?></strong>
-                                                <span>-<?= $row['percent_discount'] ?>%</span>
+                                                <strong><?= HelperController::priceText($row['price']) ?></strong>
+                                                <?php if ($row['percent_discount'] > 0): ?><span>-<?= (int)$row['percent_discount'] ?>%</span><?php endif; ?>
                                             </div>
                                             <div class="flex-item-center justify-content-between">
-                                                <p>Số lượng <?= $row['quantity_sold'] ?></p>
+                                                <?php if ($row['quantity_sold'] > 0): ?><p>Đã bán <?= (int)$row['quantity_sold'] ?></p><?php endif; ?>
                                                 <div class="rating_product flex-item-center">
                                                     <?php
                                                         for ($i = 0; $i < 5; $i++) {

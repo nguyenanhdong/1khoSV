@@ -43,7 +43,7 @@ use frontend\controllers\HelperController;
                                                 <p><?= $row['product_name'] ?></p>
                                                 <div class="flex-item-center">
                                                     <strong><?= HelperController::formatPrice($row['price']) ?></strong>
-                                                    <span>-<?= $row['percent_discount'] ?>%</span>
+                                                    <?php if ($row['percent_discount'] > 0): ?><span>-<?= (int)$row['percent_discount'] ?>%</span><?php endif; ?>
                                                 </div>
                                                 <div class="flex-item-center justify-content-between">
                                                     <p>Số lượng <?= $row['quantity'] ?></p>
@@ -88,7 +88,7 @@ use frontend\controllers\HelperController;
                                                         <p><?= $row['product_name'] ?></p>
                                                         <div class="flex-item-center text_desc">
                                                             <strong><?= HelperController::formatPrice($row['price']) ?></strong>
-                                                            <span>-<?= $row['percent_discount'] ?>%</span>
+                                                            <?php if ($row['percent_discount'] > 0): ?><span>-<?= (int)$row['percent_discount'] ?>%</span><?php endif; ?>
                                                         </div>
                                                         <p>Số lượng <?= $row['quantity'] ?></p>
                                                     </div>

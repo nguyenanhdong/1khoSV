@@ -52,6 +52,7 @@ use yii\widgets\ActiveForm;
                     ]) ?>
                 </div>
                 <?= $form->field($model, 'address')->textInput(['maxlength' => true]) ?>
+                <?= $this->render('/layouts/consent') ?>
                 <div class="form-group">
                     <?= Html::submitButton('Lưu', ['class' => 'btn_action btn-orange flex-center']) ?>
                 </div>

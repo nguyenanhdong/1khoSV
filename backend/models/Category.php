@@ -27,13 +27,38 @@ class Category extends \yii\db\ActiveRecord
             [['name'],'required','message'=>'Nhập {attribute}'],
             [['name'], 'trim'],
             [['name', 'image'], 'string', 'max' => 255],
+            [['meta_title', 'meta_description', 'intro'], 'trim'],
+            [['meta_title', 'meta_description', 'intro'], 'default', 'value' => null],
+            [['meta_title'], 'string', 'max' => 120],
+            [['meta_description'], 'string', 'max' => 320],
+            [['intro'], 'string', 'max' => 3000],
             [['sort_order', 'home_position'], 'integer', 'min' => 0, 'message' => '{attribute} phải là số'],
             [['sort_order', 'home_position'], 'default', 'value' => null],
-            [['show_in_header', 'show_in_home'], 'in', 'range' => [0, 1, '0', '1']],
+            [['show_in_header', 'show_in_home', 'noindex'], 'in', 'range' => [0, 1, '0', '1']],
             [['parent_id'], 'default', 'value' => 0],
             [['parent_id'], 'integer'],
             [['parent_id'], 'validateParent'],
         ];
+    }
+
+    public function beforeSave($insert)
+    {
+        $this->updated_at = date('Y-m-d H:i:s');
+        if ((string)$this->slug === '') {
+            $this->slug = self::uniqueSlug($this->name, $this->id);
+        }
+        return parent::beforeSave($insert);
+    }
+
+    /** Alias duy nhất, không đổi sau khi tạo */
+    public static function uniqueSlug($name, $exceptId = null)
+    {
+        $base = Product::makeSlug($name) ?: 'chuyen-muc';
+        $slug = $base;
+        for ($i = 2; self::find()->where(['slug' => $slug])->andFilterWhere(['<>', 'id', $exceptId])->exists(); $i++) {
+            $slug = $base . '-' . $i;
+        }
+        return $slug;
     }
 
     /** Chuyên mục chỉ có 2 cấp: cha phải là chuyên mục cấp 1 còn hoạt động, và chuyên mục đang có con thì không được làm con. */
@@ -87,7 +112,7 @@ class Category extends \yii\db\ActiveRecord
 
         $sql = "
             SELECT id, name, concat('$domain',image) as image
-            FROM category WHERE $condition $page_navi
+            FROM category WHERE $condition ORDER BY home_position IS NULL, home_position, sort_order IS NULL, sort_order, id $page_navi
         ";
         
         return Yii::$app->db->CreateCommand($sql, $params)->queryAll();
@@ -95,23 +120,28 @@ class Category extends \yii\db\ActiveRecord
 
     public static function getCateProductHome($limit = 4, $offset = 0){
         $data       = [];
-        $listCategoryParent = self::find()->where(['parent_id' => 0, 'is_delete' => 0, 'status' => self::STATUS_ACTIVE])->limit($limit)->offset($offset)->asArray()->all();
+        $parents = self::find()->where(['parent_id' => 0, 'is_delete' => 0, 'status' => self::STATUS_ACTIVE]);
+        // Có mục bật "Hiển thị trang chủ" thì chỉ lấy các mục đó
+        if ((clone $parents)->andWhere(['show_in_home' => 1])->exists()) {
+            $parents->andWhere(['show_in_home' => 1]);
+        }
+        $listCategoryParent = $parents->orderBy(new Expression('home_position IS NULL, home_position, id'))->limit($limit)->offset($offset)->asArray()->all();
         
         if( !empty($listCategoryParent) ){
             foreach($listCategoryParent as $row){
                 $dataCategory   = [];
                 $cate_id        = $row['id'];
                 $listCategoryChild = self::getAllChildByParentId($cate_id);
-                if( !empty($listCategoryChild) ){
+                $listId = self::productCategoryIds($cate_id);
+                if( !empty($listCategoryChild) || Product::countByCategory($listId) > 0 ){
                     $dataCategory = [
                         'id'      => $row['id'],
                         'name'    => $row['name'],
                         'cate_child' => $listCategoryChild,
                         'product' => []
                     ];
-                    $listId = ArrayHelper::map($listCategoryChild, 'id', 'id');
                     //Lấy sản phẩm nổi bật
-                    $listProductHightLight = Product::getProductByCategory($listId, 'highlight', 10);
+                    $listProductHightLight = Product::getProductByCategory($listId, 'highlight', 10) ?: Product::getProductByCategory($listId, 'popular', 10);
                     if( !empty($listProductHightLight) ){
                         
                         $dataCategory['product'] = $listProductHightLight;
@@ -126,8 +156,14 @@ class Category extends \yii\db\ActiveRecord
 
     public static function getAllChildByParentId($parent_id){
         $domain     = Yii::$app->params['urlDomain'];
-        $listCategoryChild = self::find()->select(['id', 'name', new Expression("concat('$domain',image) as image")])->where(['parent_id' => $parent_id, 'is_delete' => 0, 'status' => self::STATUS_ACTIVE])->asArray()->all();
+        $listCategoryChild = self::find()->select(['id', 'name', new Expression("concat('$domain',image) as image")])->where(['parent_id' => $parent_id, 'is_delete' => 0, 'status' => self::STATUS_ACTIVE])->orderBy(new Expression('sort_order IS NULL, sort_order, id'))->asArray()->all();
         return $listCategoryChild;
+    }
+
+    /** Chuyên mục chứa sản phẩm của trang chuyên mục cha: chính nó (sản phẩm gắn thẳng vào cấp 1) và các mục con. */
+    public static function productCategoryIds($parent_id)
+    {
+        return array_merge([(int)$parent_id], array_map('intval', ArrayHelper::getColumn(self::getAllChildByParentId((int)$parent_id), 'id')));
     }
 
     const HEADER_MENU_LIMIT = 8;

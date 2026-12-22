@@ -1,5 +1,6 @@
 <?php
 $db     = require __DIR__ . '/../../common/config/db.php';
+$db['charset'] = 'utf8mb4'; // luôn dùng utf8mb4, kể cả khi db.php trên máy chủ còn khai báo utf8
 $params = array_merge(
     require __DIR__ . '/../../common/config/params.php',
     require __DIR__ . '/params.php',
@@ -10,13 +11,14 @@ return [
     'id' => 'app-frontend',
     'name'=>'Frontend',
     'basePath' => dirname(__DIR__),
-    'bootstrap' => ['log'],
+    'bootstrap' => ['log', 'securityHeaders', 'publicCache', 'sameOrigin', 'webTasks'],
     'modules' => [
        
     ],
     'controllerNamespace' => 'frontend\controllers',
     'defaultRoute' => 'site',
     'components' => [
+        'sameOrigin' => ['class' => 'common\components\SameOriginGuard'],
         'assetManager' => [
             'bundles' => [
                 'yii\web\JqueryAsset' => [
@@ -33,14 +35,33 @@ return [
             ]
         ],
         'db' => $db,
+        'webTasks' => ['class' => 'frontend\components\WebTasks'],
+        'publicCache' => ['class' => 'frontend\components\PublicCache'],
+        'securityHeaders' => [
+            'class' => 'common\components\SecurityHeaders',
+            'csp' => [
+                'default-src'     => ["'self'"],
+                'script-src'      => ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://www.googletagmanager.com', 'https://www.google-analytics.com', 'https://connect.facebook.net', 'https://cdnjs.cloudflare.com', 'https://www.gstatic.com', 'https://apis.google.com', 'https://www.google.com'],
+                'style-src'       => ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com'],
+                'font-src'        => ["'self'", 'data:', 'https://cdnjs.cloudflare.com', 'https://fonts.gstatic.com'],
+                'img-src'         => ["'self'", 'data:', 'blob:', 'https:'],
+                'media-src'       => ["'self'", 'https://api.1kho.com.vn'],
+                'connect-src'     => ["'self'", 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com', 'https://*.googleapis.com', 'https://www.facebook.com', 'https://connect.facebook.net'],
+                'frame-src'       => ["'self'", 'https://www.google.com', 'https://*.firebaseapp.com', 'https://www.facebook.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
+                'frame-ancestors' => ["'none'"],
+                'base-uri'        => ["'self'"],
+                'object-src'      => ["'none'"],
+            ],
+        ],
         'user' => [
             'identityClass' => 'common\models\Users',
             'enableAutoLogin' => true,
-            'identityCookie' => ['name' => '_identity-frontend', 'httpOnly' => true],
+            'identityCookie' => ['name' => '_identity-frontend', 'httpOnly' => true, 'sameSite' => 'Lax'],
         ],
         'session' => [
             // this is the name of the session cookie used for login on the frontend
             'name' => 'advanced-frontend',
+            'cookieParams' => ['httponly' => true, 'samesite' => 'Lax'],
         ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
@@ -78,13 +99,24 @@ return [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                ['class' => 'frontend\components\SlugUrlRule'],
                 '/'                => '/site/index',
+                'tra-cuu-bao-hanh' => '/warranty/index',
                 'dang-nhap' =>'/site/login',
                 'dang-ky' =>'/site/login',
                 'dang-xuat' => '/site/logout',
                 // 'danh-muc-khoa-hoc/<slug>' => '/category/index',
                 // 'danh-muc-khoa-hoc' => '/category/index',   
                 'lien-he' => '/site/contact',
+                'dai-ly' => '/site/dealers',
+                'so-sanh' => '/product/compare',
+                'phu-tung-cho/<model:[a-z0-9-]+>' => '/product/parts',
+                'thuong-hieu/<brand:[a-z0-9-]+>' => '/product/brand',
+                'bai-viet' => '/article/index',
+                'bai-viet/<slug:[a-z0-9-]+>' => '/article/view',
+                'sitemap.xml' => '/sitemap/index',
+                'sitemap-<type:(pages|categories)>.xml' => '/sitemap/<type>',
+                'sitemap-products-<page:\d+>.xml' => '/sitemap/products',
                 'san-pham' => '/product/search',
                 'tim-kiem' => '/product/search',
                 '<slug:(gioi-thieu|huong-dan-mua-hang|thanh-toan|van-chuyen|chinh-sach-doi-tra|chinh-sach-bao-hanh|chinh-sach-bao-mat|dieu-khoan|tuyen-dung)>' => '/site/page',

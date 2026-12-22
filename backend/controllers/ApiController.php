@@ -73,7 +73,7 @@ class ApiController extends Controller
                     'class' => \yii\filters\Cors::className(),
                     'cors' => [
                         // restrict access to
-                        'Origin' => ['*'],
+                        'Origin' => Yii::$app->params['corsOrigins'],
                         'Access-Control-Request-Method' => ['POST', 'GET'],
                         // Allow only POST and PUT methods
                         'Access-Control-Request-Headers' => ['*'],

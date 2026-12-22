@@ -8,6 +8,9 @@ use backend\controllers\CommonController;
 use backend\models\Category;
 use backend\models\Product;
 use backend\models\ProductSale;
+use frontend\components\Seo;
+use frontend\components\SlugUrlRule;
+use yii\helpers\Html;
 use yii\helpers\ArrayHelper;
 use yii\helpers\Url;
 use yii\web\Controller;
@@ -17,10 +20,15 @@ use yii\web\Controller;
  */
 class CategoryController extends Controller
 {
+    const PAGE_SIZE = 10;
+
     public function actionIndex($cate_parent_id = 0, $cate_child_id = 0)
     {
         if (!(int)$cate_parent_id) {
             return $this->redirect(['/product/search']);
+        }
+        if ($target = SlugUrlRule::redirectTarget(array_filter(['/category/index', 'cate_parent_id' => (int)$cate_parent_id, 'cate_child_id' => (int)$cate_child_id]))) {
+            return $this->redirect($target, 301);
         }
         $category = ApiNewController::CategoryDetail();
         if (empty($category['data']['info'])) {
@@ -29,11 +37,42 @@ class CategoryController extends Controller
         $data = $category['data'];
         $childIds = array_column($data['cate_child'] ?? [], 'id');
         $activeChild = in_array((int)$cate_child_id, array_map('intval', $childIds), true) ? (int)$cate_child_id : 0;
-        $this->view->title = $data['info']['name'];
+        if ((int)$cate_child_id && !$activeChild) {
+            throw new \yii\web\NotFoundHttpException('Chuyên mục không tồn tại hoặc đã ngừng hiển thị');
+        }
+        $total = Product::countByCategory($activeChild ? [$activeChild] : Category::productCategoryIds($cate_parent_id));
+        $pages = max(1, (int)ceil($total / self::PAGE_SIZE));
+        $page  = max(1, (int)Yii::$app->request->get('page', 1));
+        if ($page > $pages) {
+            throw new \yii\web\NotFoundHttpException('Trang không tồn tại');
+        }
+
+        $model   = Category::findOne($activeChild ?: (int)$cate_parent_id);
+        $pageUrl = function ($n) use ($cate_parent_id, $activeChild) {
+            return array_filter(['/category/index', 'cate_parent_id' => (int)$cate_parent_id, 'cate_child_id' => $activeChild, 'page' => $n > 1 ? $n : null]);
+        };
+        Seo::set($this->view, [
+            'title'       => Seo::title($model->meta_title ?: $model->name . ' - Giá bán, thông tin sản phẩm', $page),
+            'description' => $model->meta_description ?: Seo::describe(Html::encode($model->intro) ?: 'Danh sách ' . Html::encode($model->name) . ' đang bán tại 1Kho. Xem hình ảnh, giá bán, thông tin sản phẩm và liên hệ 1Kho để được tư vấn chọn hàng phù hợp nhu cầu.') . ($page > 1 ? ' Trang ' . $page . '.' : ''),
+            'canonical'   => $pageUrl($page),
+            'image'       => $model->image ? (strpos($model->image, '/') === 0 ? Yii::$app->params['urlDomain'] : '') . $model->image : null,
+            // Tham số chỉ để sắp xếp / đổi số dòng tạo nội dung trùng
+            'noindex'     => (int)$model->noindex === 1 || (bool)array_intersect(['product_tab', 'limit', 'sort'], array_keys(Yii::$app->request->get())),
+        ]);
+        $crumbs = ['Trang chủ' => ['/site/index'], $data['info']['name'] => ['/category/index', 'cate_parent_id' => (int)$cate_parent_id]];
+        if ($activeChild) {
+            $crumbs[$model->name] = $pageUrl(1);
+        }
+        Seo::breadcrumbs($this->view, $crumbs);
         return $this->render('index', [
             'category'    => $data,
             'activeChild' => $activeChild,
-            'total'       => Product::countByCategory($activeChild ? [$activeChild] : ($childIds ?: [-1])),
+            'total'       => $total,
+            'heading'     => $model->name . ($page > 1 ? ' - Trang ' . $page : ''),
+            'intro'       => trim((string)$model->intro),
+            'page'        => $page,
+            'pages'       => $pages,
+            'pageUrl'     => $pageUrl,
         ]);
     }
     public function actionGetProductCategory()
@@ -44,17 +83,14 @@ class CategoryController extends Controller
         $cate_child_id  = (int)$request->post('cate_child_id', 0);
         $page           = max(0, (int)$request->post('page', 0));
         $sort           = (string)$request->post('sort', 'popular');
-        $limit          = 10;
+        $limit          = self::PAGE_SIZE;
         $offset         = $page * $limit;
 
         $listCateIdProd = [-1];
         if ($cate_child_id > 0) {
             $listCateIdProd = [$cate_child_id];
         } elseif ($cate_parent_id > 0) {
-            $listCateChild = Category::getAllChildByParentId($cate_parent_id);
-            if (!empty($listCateChild)) {
-                $listCateIdProd = ArrayHelper::getColumn($listCateChild, 'id');
-            }
+            $listCateIdProd = Category::productCategoryIds($cate_parent_id);
         }
 
         $listProduct = Product::getProductByCategory($listCateIdProd, $sort, $limit, $offset);
@@ -82,23 +118,7 @@ class CategoryController extends Controller
             $products = Product::getProductByCategory([$catId]);
             if (!empty($products)) {
                 foreach ($products as $row) {
-                    $url = Url::to(['/product/detail', 'id' => $row['id']]);
-                    $productItem .= '<div class="product_item">
-                                        <a href="' . $url . '">
-                                            <span class="prod_sale">' . $row['percent_discount'] . '% <br> OFF</span>
-                                            <img class="prod_avatar" src="' . $row['image'] . '" alt="Image product">
-                                            <div class="prod_price_star">
-                                                <p class="prod_title line_2" title="' . $row['name'] . '">' . $row['name'] . '</p>
-                                                <div class="des_prod mt-2">
-                                                    <span>' . HelperController::formatPrice($row['price']) . '</span>
-                                                    <div class="flex-center">
-                                                        <img src="/images/icon/star.svg" alt="">
-                                                        <p class="product_star">' . $row['star'] . ' (' . $row['total_rate'] . ')</p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </a>
-                                    </div>';
+                    $productItem .= $this->renderPartial('@frontend/views/product/_item', ['prod' => $row]);
                 }
             }
         }
@@ -112,6 +132,12 @@ class CategoryController extends Controller
         $productSale = ProductSale::getProductSale([], 0, $limit, 0);
         $checkLoadMore = ProductSale::getProductSale([], 0, 1, $offsetCheck);
 
+        Seo::set($this->view, [
+            'title'       => 'Sản phẩm đang giảm giá | 1Kho',
+            'description' => 'Các sản phẩm máy nông nghiệp, phụ tùng, dầu mỡ đang trong chương trình giảm giá tại 1Kho, kèm giá bán, giá cũ và thời gian kết thúc chương trình.',
+            'canonical'   => ['/category/index-sale'],
+            'noindex'     => empty($productSale),
+        ]);
         return $this->render('index_sale', [
             'productSale' => $productSale,
             'checkLoadMore' => $checkLoadMore
@@ -143,7 +169,7 @@ class CategoryController extends Controller
                                     </div>
                                     <div class="sale_text">
                                         <div>
-                                            <p>' . HelperController::formatPrice($row['price']) . '</p>
+                                            <p>' . HelperController::priceText($row['price']) . '</p>
                                             <span>' . HelperController::formatPrice($row['price_old']) . '</span>
                                         </div>
                                         <p>Kết thúc sau <strong>' . $row['date_sale_remain'] . ' ngày</strong></p>

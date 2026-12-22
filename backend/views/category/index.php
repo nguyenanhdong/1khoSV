@@ -98,7 +98,7 @@ $parents = Category::getListCategoryParent();
                         'template' => '{update}{delete}',
                         'buttons' => [
                             'update' => function ($url, $model) {
-                                $data = $model->getAttributes(['id', 'name', 'image', 'parent_id', 'sort_order', 'home_position', 'show_in_header', 'show_in_home']);
+                                $data = $model->getAttributes(['id', 'name', 'image', 'parent_id', 'sort_order', 'home_position', 'show_in_header', 'show_in_home', 'meta_title', 'meta_description', 'intro', 'noindex', 'slug']);
                                 return '<button type="button" class="btn btn-primary" style="margin:0 8px 0 0" data-cat-open="' . Html::encode(Json::encode($data)) . '">Cập nhật</button>';
                             },
                             'delete' => function ($url, $model) use ($controller) {
@@ -155,6 +155,32 @@ $parents = Category::getListCategoryParent();
                     <label class="am-cat-check"><input type="checkbox" name="show_in_home" value="1"> Hiển thị trang chủ</label>
                     <div class="am-field-error"></div>
                 </div>
+                <div class="am-field am-field-full" data-f="meta_title">
+                    <label>Tiêu đề SEO</label>
+                    <input class="am-input" name="meta_title" maxlength="120" placeholder="Để trống: tự lấy tên chuyên mục">
+                    <div class="am-field-hint">Nên dưới 60 ký tự</div>
+                    <div class="am-field-error"></div>
+                </div>
+                <div class="am-field am-field-full" data-f="meta_description">
+                    <label>Mô tả SEO</label>
+                    <textarea class="am-textarea" name="meta_description" maxlength="320" style="height:52px"></textarea>
+                    <div class="am-field-hint">Nên 120–160 ký tự</div>
+                    <div class="am-field-error"></div>
+                </div>
+                <div class="am-field am-field-full" data-f="intro">
+                    <label>Đoạn giới thiệu đầu trang</label>
+                    <textarea class="am-textarea" name="intro" maxlength="3000" style="height:90px"></textarea>
+                    <div class="am-field-hint">80–150 chữ, hiển thị ở đầu trang chuyên mục trên web</div>
+                    <div class="am-field-error"></div>
+                </div>
+                <div class="am-field" data-f="slug">
+                    <label>Alias (đường dẫn)</label>
+                    <input class="am-input" name="slug" readonly style="background:#f8fafc;color:#6b7280" placeholder="Tự sinh khi lưu">
+                </div>
+                <div class="am-field" data-f="noindex">
+                    <label class="am-cat-check"><input type="checkbox" name="noindex" value="1"> Không cho công cụ tìm kiếm lập chỉ mục</label>
+                    <div class="am-field-error"></div>
+                </div>
                 <div class="am-field am-field-full" data-f="image">
                     <label>Ảnh</label>
                     <input type="hidden" name="image">
@@ -208,6 +234,8 @@ $this->registerJs(<<<JS
         \$form.find('[name=home_position]').val(data.home_position == null ? '' : data.home_position);
         \$form.find('[name=show_in_header]').prop('checked', data.show_in_header == 1);
         \$form.find('[name=show_in_home]').prop('checked', data.show_in_home == 1);
+        \$form.find('[name=noindex]').prop('checked', data.noindex == 1);
+        $.each(['meta_title', 'meta_description', 'intro', 'slug'], function (_, k) { \$form.find('[name=' + k + ']').val(data[k] || ''); });
         setImage(data.image);
         $('#am-cat-modal-title').text(editId ? '✏️ Sửa chuyên mục: ' + data.name : '🗂 Thêm chuyên mục');
         $('#am-cat-submit').text(editId ? '💾 Cập nhật' : '💾 Thêm chuyên mục');
@@ -254,6 +282,10 @@ $this->registerJs(<<<JS
             home_position: \$form.find('[name=home_position]').val(),
             show_in_header: \$form.find('[name=show_in_header]').is(':checked') ? 1 : 0,
             show_in_home: \$form.find('[name=show_in_home]').is(':checked') ? 1 : 0,
+            noindex: \$form.find('[name=noindex]').is(':checked') ? 1 : 0,
+            meta_title: \$form.find('[name=meta_title]').val(),
+            meta_description: \$form.find('[name=meta_description]').val(),
+            intro: \$form.find('[name=intro]').val(),
             image: \$form.find('[name=image]').val()
         };
         if (!data.name) {

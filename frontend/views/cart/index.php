@@ -183,6 +183,7 @@ $bank = SiteInfo::bank();
                     </div>
                     <?= $form->field($deliveryAddress, 'phone')->textInput(['maxlength' => true]) ?>
                     <?= $form->field($deliveryAddress, 'address')->textInput(['maxlength' => true]) ?>
+                    <?= $this->render('/layouts/consent') ?>
                     <div class="form-group mt-4">
                         <?= Html::submitButton('Lưu', ['class' => 'btn_action btn-orange flex-center', 'id' => 'ajax-submit-delivery']) ?>
                     </div>

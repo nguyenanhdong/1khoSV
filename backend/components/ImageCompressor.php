@@ -69,6 +69,36 @@ class ImageCompressor
         return $data;
     }
 
+    /**
+     * Lưu ảnh sản phẩm: JPEG ≤ 500KB, bản rộng 480px và WebP (khi máy chủ hỗ trợ). Tên theo dạng của common\components\Img.
+     * @return string|null tên file chính
+     */
+    public static function saveVariants($path, $dir, $title)
+    {
+        $data = self::toJpeg($path, 512000, 1600);
+        $img = $data === null ? false : @imagecreatefromstring($data);
+        if (!$img) {
+            return null;
+        }
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $webp = function_exists('imagewebp');
+        $slug = substr(\backend\models\Product::makeSlug(pathinfo((string)$title, PATHINFO_FILENAME)) ?: 'anh', 0, 50);
+        $stem = rtrim($slug, '-') . '-' . substr(sha1($data . microtime()), 0, 10) . '_' . $w . 'x' . $h . ($webp ? 'vw' : 'v');
+        $ok = file_put_contents($dir . '/' . $stem . '.jpg', $data) !== false;
+        $small = $w > \common\components\Img::SMALL ? imagescale($img, \common\components\Img::SMALL) : null;
+        if ($small) {
+            $ok = imagejpeg($small, $dir . '/' . $stem . '-' . \common\components\Img::SMALL . '.jpg', 78) && $ok;
+        }
+        if ($webp) {
+            $ok = imagewebp($img, $dir . '/' . $stem . '.webp', 78) && $ok;
+            if ($small) {
+                $ok = imagewebp($small, $dir . '/' . $stem . '-' . \common\components\Img::SMALL . '.webp', 75) && $ok;
+            }
+        }
+        return $ok ? $stem . '.jpg' : null;
+    }
+
     /** Thu nhỏ để cạnh dài ≤ $side (nền trắng cho ảnh PNG trong suốt) */
     private static function fit($img, $side)
     {

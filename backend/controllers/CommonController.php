@@ -67,7 +67,15 @@ class CommonController extends Controller
             return (array("message" => 'Có lỗi khi tải file. Vui lòng tải lại file khác', "status" => false));
         }
 
-        // $image_type = mime_content_type($_FILES['file']['tmp_name']);
+        // Chỉ nhận ảnh, video, PDF: kiểm tra cả đuôi file lẫn nội dung thật
+        $allowed = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp', 'mp4' => 'video/mp4', 'pdf' => 'application/pdf'];
+        $ext = strtolower(pathinfo((string)$_FILES['file']['name'], PATHINFO_EXTENSION));
+        if (!isset($allowed[$ext]) || mime_content_type($_FILES['file']['tmp_name']) !== $allowed[$ext]) {
+            return (array("message" => 'Chỉ nhận ảnh JPG, PNG, GIF, WEBP, video MP4 hoặc PDF', "status" => false));
+        }
+        if (!is_string($folder) || !preg_match('#^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$#', $folder)) {
+            return (array("message" => 'Thư mục không hợp lệ', "status" => false));
+        }
 
         $target_dir = $_SERVER['DOCUMENT_ROOT'];
 
@@ -136,6 +144,10 @@ class CommonController extends Controller
     }
     public static function removeFile($file)
     {
+        // Chỉ xoá file trong thư mục uploads
+        if (!is_string($file) || !preg_match('#^/uploads/[A-Za-z0-9_./-]+$#', $file) || strpos($file, '..') !== false) {
+            return;
+        }
         $target_dir = $_SERVER['DOCUMENT_ROOT'];
         if( file_exists($target_dir . $file) ){
             unlink($target_dir . $file);
@@ -166,7 +178,7 @@ class CommonController extends Controller
     {
         $post = Yii::$app->request->post();
         if (!empty($post['file'])) {
-            $res = $this->removeFile($_SERVER['DOCUMENT_ROOT'] . $post['file']);
+            $res = $this->removeFile($post['file']);
             echo json_encode($res);
             die;
         } else {

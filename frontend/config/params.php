@@ -1,5 +1,7 @@
 <?php
 return [
+    // Tên miền chính của web: dùng cho canonical, sitemap, og:url (không lấy theo Host của request)
+    'siteUrl' => 'https://frontend.1kho.com.vn',
     'adminEmail' => 'admin@example.com',
     'openssl_encrypt_method' => 'aes-256-ecb',
     'hotline' => '0999999999',

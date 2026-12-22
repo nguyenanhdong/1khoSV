@@ -37,13 +37,20 @@ class ProductReview extends \yii\db\ActiveRecord
     }
 
 
+    /** Điều kiện hiện trên web: đã duyệt, và khách có đơn hoàn thành hoặc serial đã kích hoạt */
+    public static function visible($review, $order)
+    {
+        return ['and', [$review . '.is_approved' => 1], ['or', [$order . '.status' => Order::STATUS_PURCHASED], ['not', [$review . '.warranty_id' => null]]]];
+    }
+
     public static function getReviewByProductId($product_id, $limit = null, $offset = null){
         
         $query = self::find()
         ->select('A.*, B.fullname, B.avatar')
         ->from(self::tableName() . ' A')
-        ->innerJoin(Customer::tableName() . ' B', 'A.user_id = B.id')
-        ->where(['product_id' => $product_id]);
+        ->leftJoin(Customer::tableName() . ' B', 'A.user_id = B.id')
+        ->leftJoin(['O' => 'order'], 'O.id = A.order_id')
+        ->where(['A.product_id' => $product_id])->andWhere(self::visible('A', 'O'));
 
         if( !is_null($limit) )
             $query->limit($limit);
@@ -67,7 +74,7 @@ class ProductReview extends \yii\db\ActiveRecord
                 $video_image = preg_filter('/^/', $domain, $video_image);
             }
             $data[] = [
-                'fullname' => $item['fullname'] ? $item['fullname'] : '',
+                'fullname' => $item['fullname'] ?: (string)$item['reviewer_name'],
                 'avatar' => $item['avatar'] ? $item['avatar'] : '',
                 'date_review' => date('d/m/Y', strtotime($item['create_at'])),
                 'point_review'=> $item['rating_point'],
@@ -127,19 +134,9 @@ class ProductReview extends \yii\db\ActiveRecord
             $model->video_image= json_encode($video_image);
             $model->save(false);
 
-            $prod_star = $modelProduct->star;
-            $prod_total_rate = $modelProduct->total_rate + 1;
-            $prod_total_rate_point = $modelProduct->total_rate_point + $star;
-            $prod_star = round($prod_total_rate_point/$prod_total_rate);
-
-            $modelProduct->star = $prod_star;
-            $modelProduct->total_rate = $prod_total_rate;
-            $modelProduct->total_rate_point = $prod_total_rate_point;
-            $modelProduct->save(false);
-
             return [
                 'status' => true,
-                'message'=> 'Đánh giá sản phẩm thành công'
+                'message'=> 'Đã gửi đánh giá. Đánh giá sẽ hiện sau khi được duyệt.'
             ];
         }else{
             return [

@@ -52,4 +52,13 @@ class AgrimacAuth
     {
         return self::realRole() === 'admin';
     }
+
+    const PASSWORD_DAYS = 90;
+
+    /** Mật khẩu quá hạn; chưa có ngày đổi (tài khoản cũ) thì coi như chưa hết hạn */
+    public static function passwordExpired()
+    {
+        $at = (new \yii\db\Query())->select('password_changed_at')->from('employee')->where(['id' => (int)\Yii::$app->user->id])->scalar();
+        return $at && strtotime($at) < time() - self::PASSWORD_DAYS * 86400;
+    }
 }

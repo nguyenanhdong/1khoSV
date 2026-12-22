@@ -25,7 +25,7 @@
                 html += '<div class="am-lead-card" data-id="' + l.id + '" style="' +
                     (sel ? 'border-color:' + st.color + ';box-shadow:0 3px 10px ' + st.color + '25' : '') + '">' +
                     '<div style="font-weight:700;font-size:13px;margin-bottom:2px">' + AM.esc(l.name) + '</div>' +
-                    '<div style="font-size:11px;color:#6b7280;margin-bottom:2px">' + AM.esc(l.phone) + '</div>' +
+                    '<div style="font-size:11px;color:#6b7280;margin-bottom:2px">' + AM.esc(l.phone) + (l.web ? ' · <b style="color:#0369a1">🌐 Web</b>' : '') + '</div>' +
                     '<div style="font-size:11px;color:#9ca3af;margin-bottom:6px">🚜 ' + AM.esc(l.product) + '</div>' +
                     '<div class="am-row-between"><span style="font-size:12px;font-weight:700;color:#059669">' + AM.money(l.value) + '</span>' +
                     '<span style="font-size:10px;color:#9ca3af">' + AM.esc(AM.lastWord(l.sale)) + '</span></div>' +
@@ -49,6 +49,7 @@
             '<div style="font-size:12px;color:#6b7280">' + AM.esc(l.phone) + '</div></div>' +
             '<button class="am-close" data-action="close">✕</button></div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px">' +
+            (l.web ? AM.info('🌐', 'Nguồn', 'Website' + (l.province ? ' · ' + l.province : '') + (l.sourceUrl ? ' · ' + l.sourceUrl : '')) : '') +
             AM.info('🚜', 'Sản phẩm', l.product) + AM.info('💰', 'Giá trị', AM.money(l.value)) +
             AM.info('👔', 'Sale', AM.lastWord(l.sale)) + AM.info('🏪', 'Đại lý', dealer ? AM.shortDealer(dealer.name) : 'Direct') +
             '</div><div style="margin-bottom:12px"><div class="am-label" style="margin-bottom:7px">GIAI ĐOẠN</div>' +

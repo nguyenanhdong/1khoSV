@@ -10,11 +10,13 @@ use frontend\components\SiteInfo;
 
 $rows = array_filter([
     ['map', 'Địa chỉ', Html::encode($contact['address'])],
+    ['map', 'Mã số thuế', Html::encode($contact['tax_code'])],
+    ['map', 'Giờ làm việc', Html::encode($contact['working_hours'])],
     ['phone', 'Hotline', $contact['phone'] !== '' ? '<a href="' . SiteInfo::tel() . '">' . Html::encode($contact['phone']) . '</a>' : ''],
     ['email', 'Email', $contact['email'] !== '' ? Html::mailto(Html::encode($contact['email']), $contact['email']) : ''],
-    ['fb', 'Facebook', Html::encode($contact['facebook'])],
-    ['zalo', 'Zalo', Html::encode($contact['zalo'])],
-    ['cart', 'Shopee', Html::encode($contact['shopee'])],
+    ['fb', 'Facebook', SiteInfo::link('facebook')],
+    ['zalo', 'Zalo', SiteInfo::link('zalo')],
+    ['cart', 'Shopee', SiteInfo::link('shopee')],
 ], function ($r) { return $r[2] !== ''; });
 ?>
 <div class="container">

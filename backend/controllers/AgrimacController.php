@@ -13,6 +13,9 @@ use yii\web\Controller;
 use backend\components\AgrimacData as D;
 use backend\components\AgrimacRepo as R;
 use backend\components\AgrimacAuth;
+use backend\components\AuditLog;
+use backend\components\ProductCsv;
+use backend\components\Totp;
 use backend\components\AgrimacService;
 use backend\components\AgrimacValidationException;
 
@@ -37,7 +40,7 @@ class AgrimacController extends Controller
             ],
             'verbs' => [
                 'class' => VerbFilter::class,
-                'actions' => ['upload-image' => ['POST'], 'upload-ship-image' => ['POST'], 'api' => ['POST'], 'activate' => ['GET', 'POST']],
+                'actions' => ['upload-image' => ['POST'], 'upload-doc' => ['POST'], 'upload-ship-image' => ['POST'], 'api' => ['POST'], 'activate' => ['GET', 'POST'], 'password' => ['POST'], 'audit' => ['GET'], 'product-export' => ['GET']],
             ],
         ];
     }
@@ -66,13 +69,20 @@ class AgrimacController extends Controller
         }
 
         // api / lookup: quyền kiểm tra theo từng thao tác (AgrimacService::OPS) và lọc giá theo vai trò
-        $actionPages = ['accounting-export' => 'accounting', 'upload-image' => 'products', 'upload-ship-image' => 'orders', 'api' => null, 'lookup' => null];
+        $actionPages = ['accounting-export' => 'accounting', 'password' => null, 'upload-image' => 'products', 'upload-doc' => 'products', 'upload-ship-image' => 'orders', 'product-import' => 'products', 'product-export' => 'products', 'security' => null, 'api' => null, 'lookup' => null];
         $page = array_key_exists($action->id, $actionPages) ? $actionPages[$action->id] : $action->id;
         if ($page !== null && !D::canAccess($role, $page)) {
             $this->redirect(['/agrimac/' . D::homePage($role)]);
             return false;
         }
         $page = $page ?? D::homePage($role);
+
+        // Tài khoản quyền cao phải đổi mật khẩu định kỳ
+        if ($role === 'admin' && !in_array($action->id, ['security', 'password', 'api', 'lookup'], true) && AgrimacAuth::passwordExpired()) {
+            Yii::$app->session->setFlash('pwd-error', 'Mật khẩu đã dùng quá ' . AgrimacAuth::PASSWORD_DAYS . ' ngày. Vui lòng đổi mật khẩu để tiếp tục.');
+            $this->redirect(['security']);
+            return false;
+        }
 
         $this->view->params['amRole'] = $role;
         $this->view->params['amCanSwitchRole'] = AgrimacAuth::isSuperAdmin();
@@ -146,7 +156,9 @@ class AgrimacController extends Controller
         $request = Yii::$app->request;
         switch ($type) {
             case 'products':
-                return R::productList($request->get('q', ''), $request->get('cat', ''), (int)$request->get('page', 1), (int)$request->get('perPage', 24));
+                return R::productList($request->get('q', ''), $request->get('cat', ''), (int)$request->get('page', 1), (int)$request->get('perPage', 24), (string)$request->get('state', ''));
+            case 'price-log':
+                return ['rows' => $this->canSeePrice() ? R::priceLog((string)$request->get('code', '')) : []];
             case 'product-search':
                 return ['rows' => R::productSearch($request->get('q', ''), 20)];
             case 'product':
@@ -258,6 +270,143 @@ class AgrimacController extends Controller
         return $this->render('reports', ['report' => R::reports($from, $to)]);
     }
 
+    /** Nhật ký thao tác: chỉ xem */
+    public function actionAudit($q = '', $page = 1)
+    {
+        $query = (new Query())->from('audit_log');
+        $q = trim((string)$q);
+        if ($q !== '') {
+            $query->where(['or', ['like', 'username', $q], ['like', 'action', $q], ['like', 'target', $q]]);
+        }
+        $total = (int)$query->count();
+        $pages = max(1, (int)ceil($total / 50));
+        $page = max(1, min($pages, (int)$page));
+        return $this->render('audit', [
+            'rows' => $query->orderBy(['id' => SORT_DESC])->limit(50)->offset(($page - 1) * 50)->all(),
+            'q' => $q, 'page' => $page, 'pages' => $pages, 'total' => $total,
+        ]);
+    }
+
+    /** Duyệt đánh giá của khách trước khi hiện trên web */
+    public function actionReviews($state = 0)
+    {
+        return $this->render('reviews', ['state' => (int)$state, 'rows' => (new Query())
+            ->select(['r.*', 'product' => 'p.name', 'customer' => 'COALESCE(r.reviewer_name, u.fullname)', 'order_status' => 'o.status', 'w.serial'])->from(['r' => 'product_review'])
+            ->leftJoin(['p' => 'product'], 'p.id = r.product_id')->leftJoin(['u' => 'user'], 'u.id = r.user_id')->leftJoin(['o' => 'order'], 'o.id = r.order_id')->leftJoin(['w' => 'warranty'], 'w.id = r.warranty_id')
+            ->where(['r.is_approved' => (int)$state])->orderBy(['r.id' => SORT_DESC])->limit(200)->all()]);
+    }
+
+    /** Chuyển hướng 301 và các link hỏng khách gặp trên web */
+    public function actionRedirects()
+    {
+        return $this->render('redirects', [
+            'redirects' => (new Query())->from('url_redirect')->orderBy(['id' => SORT_DESC])->limit(500)->all(),
+            'missing'   => (new Query())->from('not_found_log')->orderBy(['hits' => SORT_DESC, 'last_at' => SORT_DESC])->limit(100)->all(),
+        ]);
+    }
+
+    /** Tự đổi mật khẩu CMS */
+    public function actionPassword()
+    {
+        $user = Yii::$app->user->identity;
+        $post = Yii::$app->request->post();
+        $new = (string)($post['new'] ?? '');
+        $key = 'password-' . $user->id;
+        $tries = (int)Yii::$app->cache->get($key);
+        if ($tries >= 5) {
+            $error = 'Sai quá nhiều lần, thử lại sau 15 phút.';
+        } elseif (!$user->validatePassword((string)($post['old'] ?? ''))) {
+            Yii::$app->cache->set($key, $tries + 1, 900);
+            $error = 'Mật khẩu hiện tại không đúng.';
+        } elseif (strlen($new) < 10 || !preg_match('/[A-Za-z]/', $new) || !preg_match('/\d/', $new)) {
+            $error = 'Mật khẩu mới cần ít nhất 10 ký tự, có cả chữ và số.';
+        } elseif ($new !== (string)($post['repeat'] ?? '')) {
+            $error = 'Hai lần nhập mật khẩu mới không giống nhau.';
+        } elseif ($new === (string)$post['old']) {
+            $error = 'Mật khẩu mới phải khác mật khẩu cũ.';
+        } else {
+            Yii::$app->db->createCommand()->update('employee', ['password' => md5(md5($new)), 'password_changed_at' => date('Y-m-d H:i:s')], ['id' => $user->id])->execute();
+            AuditLog::write('Đổi mật khẩu', $user->username);
+            $error = '';
+        }
+        Yii::$app->session->setFlash($error === '' ? 'pwd-ok' : 'pwd-error', $error === '' ? 'Đã đổi mật khẩu.' : $error);
+        return $this->redirect(['security']);
+    }
+
+    /** Bật / tắt xác thực hai lớp cho chính tài khoản đang đăng nhập */
+    public function actionSecurity()
+    {
+        $id = (int)Yii::$app->user->id;
+        $session = Yii::$app->session;
+        $saved = (string)(new Query())->select('totp_secret')->from('employee')->where(['id' => $id])->scalar();
+        if ($saved === '' && !$session->has('totp-new')) {
+            $session->set('totp-new', Totp::newSecret());
+        }
+        $secret = $saved !== '' ? $saved : $session->get('totp-new');
+        $error = '';
+        if (Yii::$app->request->isPost) {
+            $key = 'totp-' . $id;
+            $tries = (int)Yii::$app->cache->get($key);
+            if ($tries < 5 && Totp::verify($secret, Yii::$app->request->post('code', ''))) {
+                Yii::$app->db->createCommand()->update('employee', ['totp_secret' => $saved !== '' ? null : $secret], ['id' => $id])->execute();
+                $session->remove('totp-new');
+                AuditLog::write($saved !== '' ? 'Tắt xác thực hai lớp' : 'Bật xác thực hai lớp', Yii::$app->user->identity->username);
+                return $this->redirect(['security']);
+            }
+            Yii::$app->cache->set($key, $tries + 1, 900);
+            $error = $tries >= 5 ? 'Sai quá nhiều lần, thử lại sau 15 phút.' : 'Mã không đúng. Kiểm tra giờ trên điện thoại rồi thử lại.';
+        }
+        return $this->render('security', ['enabled' => $saved !== '', 'secret' => $secret, 'error' => $error]);
+    }
+
+    public function actionProductExport($template = 0)
+    {
+        if (!$this->canSeePrice()) {
+            return $this->redirect(['products']);
+        }
+        AuditLog::write('product.export', $template ? 'file mẫu' : 'toàn bộ sản phẩm');
+        return Yii::$app->response->sendContentAsFile(ProductCsv::export((bool)$template), 'san-pham-' . date('Ymd-Hi') . '.csv', ['mimeType' => 'text/csv']);
+    }
+
+    /** Nhập CSV: lần gửi đầu chỉ kiểm tra; bấm "Ghi" mới ghi đúng file đã kiểm tra */
+    public function actionProductImport()
+    {
+        $service = new AgrimacService(Yii::$app->user->id, $this->view->params['amRole']);
+        if (!$service->can('product.save')) {
+            return $this->redirect(['products']);
+        }
+        $result = null;
+        $message = '';
+        $session = Yii::$app->session;
+        if (Yii::$app->request->isPost) {
+            $dir = Yii::getAlias('@runtime/product-import');
+            FileHelper::createDirectory($dir);
+            $token = (string)Yii::$app->request->post('confirm', '');
+            $apply = $token !== '' && hash_equals((string)$session->get('product-import'), $token);
+            $upload = UploadedFile::getInstanceByName('file');
+            if (!$apply && $token === '' && $upload && $upload->error === UPLOAD_ERR_OK && $upload->size <= self::IMAGE_MAX_BYTES) {
+                $token = Yii::$app->security->generateRandomString(24);
+                $upload->saveAs($dir . '/' . $token . '.csv');
+                $session->set('product-import', $token);
+            } elseif (!$apply) {
+                $message = 'Chưa nhận được file CSV (tối đa 5MB).';
+            }
+            $path = $dir . '/' . $token . '.csv';
+            if ($message === '' && is_file($path)) {
+                try {
+                    $result = ProductCsv::import($path, $service, $apply) + ['token' => $token];
+                } catch (\InvalidArgumentException $e) {
+                    $message = $e->getMessage();
+                }
+                if ($apply || $message !== '') {
+                    @unlink($path);
+                    $session->remove('product-import');
+                }
+            }
+        }
+        return $this->render('product-import', ['result' => $result, 'message' => $message]);
+    }
+
     /** Ảnh gửi hàng (Kho vận, hoặc Kinh doanh xác nhận thay): nén còn ≤ 2MB, lưu JPEG theo tháng */
     public function actionUploadShipImage()
     {
@@ -295,7 +444,25 @@ class AgrimacController extends Controller
             'suppliers'  => R::suppliers(),
             'parts'      => R::parts(),
             'boms'       => R::defaultBoms(),
+            'brands'     => R::brands(),
         ]);
+    }
+
+    /** Tài liệu PDF của sản phẩm */
+    public function actionUploadDoc()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $file = UploadedFile::getInstanceByName('file');
+        if ($file === null || $file->error !== UPLOAD_ERR_OK || $file->size > 2 * self::IMAGE_MAX_BYTES) {
+            return ['status' => false, 'message' => 'Không nhận được file (tối đa 10MB, máy chủ cho phép ' . ini_get('upload_max_filesize') . ')'];
+        }
+        if (strtolower($file->extension) !== 'pdf' || (new \finfo(FILEINFO_MIME_TYPE))->file($file->tempName) !== 'application/pdf') {
+            return ['status' => false, 'message' => 'Chỉ nhận file PDF'];
+        }
+        $dir = Yii::getAlias('@webroot/uploads/docs');
+        FileHelper::createDirectory($dir);
+        $name = (\backend\models\Product::makeSlug(pathinfo($file->name, PATHINFO_FILENAME)) ?: 'tai-lieu') . '-' . strtolower(bin2hex(random_bytes(4))) . '.pdf';
+        return $file->saveAs($dir . '/' . $name) ? ['status' => true, 'url' => '/uploads/docs/' . $name] : ['status' => false, 'message' => 'Không lưu được file trên máy chủ'];
     }
 
     /** Upload ảnh sản phẩm, trả về đường dẫn dạng /uploads/images/product/xxx.jpg (định dạng cột product.image). */
@@ -319,8 +486,13 @@ class AgrimacController extends Controller
 
         $dir = Yii::getAlias('@webroot/' . self::PRODUCT_IMAGE_DIR);
         FileHelper::createDirectory($dir);
-        $name = time() . '-' . Yii::$app->security->generateRandomString(16) . '.' . self::IMAGE_TYPES[$info[2]];
-        if (!$file->saveAs($dir . '/' . $name)) {
+        $name = \backend\components\ImageCompressor::saveVariants($file->tempName, $dir, $file->name);
+        if ($name === null && $info[2] === IMAGETYPE_WEBP && !function_exists('imagecreatefromwebp')) {
+            // Máy chủ không đọc được WebP: giữ nguyên file gốc
+            $name = time() . '-' . Yii::$app->security->generateRandomString(16) . '.webp';
+            $name = $file->saveAs($dir . '/' . $name) ? $name : null;
+        }
+        if ($name === null) {
             return ['status' => false, 'message' => 'Không lưu được ảnh trên máy chủ'];
         }
         return [
@@ -338,7 +510,7 @@ class AgrimacController extends Controller
         if ($warranty === null) {
             return $this->render('activate', ['warranty' => null, 'errors' => [], 'form' => [], 'done' => false]);
         }
-        $form = ['name' => '', 'phone' => '', 'address' => '', 'agree' => ''];
+        $form = ['name' => '', 'phone' => '', 'address' => '', 'agree' => '', 'consent' => ''];
         $errors = [];
         $done = false;
         if (Yii::$app->request->isPost && $warranty['status'] === 'unactivated') {
@@ -351,6 +523,9 @@ class AgrimacController extends Controller
             }
             if ($form['agree'] !== '1') {
                 $errors['agree'] = 'Vui lòng đồng ý điều khoản bảo hành';
+            }
+            if ($form['consent'] !== '1') {
+                $errors['consent'] = 'Vui lòng đồng ý xử lý dữ liệu cá nhân để kích hoạt';
             }
             if (!$errors) {
                 $row = (new Query())->from('warranty')->where(['qr_token' => (string)$token])->one();

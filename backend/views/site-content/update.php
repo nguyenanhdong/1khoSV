@@ -21,6 +21,18 @@ $err = function ($f) use ($errors) {
 <div class="card mb-g">
     <div class="card-body">
         <?= Html::beginForm(['update', 'key' => $key], 'post', ['id' => 'site-content-form']) ?>
+        <?php if (in_array($kind, ['html', 'seo'], true)): ?>
+            <div class="form-group">
+                <label class="control-label">Tiêu đề SEO</label>
+                <input type="text" name="v[meta_title]" class="form-control" maxlength="120" value="<?= Html::encode($model->meta_title) ?>" placeholder="Để trống: dùng tiêu đề mặc định">
+                <small class="text-muted">Nên dưới 60 ký tự</small>
+            </div>
+            <div class="form-group">
+                <label class="control-label">Mô tả SEO</label>
+                <textarea name="v[meta_description]" class="form-control" maxlength="320" rows="2" placeholder="Để trống: tự lấy từ nội dung"><?= Html::encode($model->meta_description) ?></textarea>
+                <small class="text-muted">Nên 120–160 ký tự</small>
+            </div>
+        <?php endif; ?>
         <?php if ($kind === 'html'): ?>
             <div class="form-group <?= isset($errors['html']) ? 'has-error' : '' ?>">
                 <label class="control-label">Nội dung</label>
@@ -28,6 +40,7 @@ $err = function ($f) use ($errors) {
                 <?= $err('html') ?>
                 <small class="text-muted">Để trống thì trang sẽ báo "đang cập nhật" và link ở footer web tự ẩn.</small>
             </div>
+        <?php elseif ($kind === 'seo'): ?>
         <?php elseif ($kind === 'lines'): ?>
             <div class="form-group <?= isset($errors['lines']) ? 'has-error' : '' ?>">
                 <label class="control-label">Mỗi dòng một lý do</label>

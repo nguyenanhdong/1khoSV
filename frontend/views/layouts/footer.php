@@ -50,6 +50,9 @@ $appIos = SiteInfo::get('app_ios');
                     <?= $pageLink('van-chuyen', 'Vận Chuyển') ?>
                     <?= $pageLink('chinh-sach-doi-tra', 'Trả Hàng &amp; Hoàn Tiền') ?>
                     <?= $pageLink('chinh-sach-bao-hanh', 'Chính Sách Bảo Hành') ?>
+                    <li><a href="<?= Url::to(['/warranty/index']) ?>">Tra Cứu Bảo Hành</a></li>
+                    <li><a href="<?= Url::to(['/site/dealers']) ?>">Tìm Đại Lý</a></li>
+                    <?php if (\frontend\controllers\ArticleController::exists()): ?><li><a href="<?= Url::to(['/article/index']) ?>">Bài Hướng Dẫn</a></li><?php endif; ?>
                     <li><a href="<?= Url::to(['/site/contact']) ?>">Liên Hệ</a></li>
                 </ul>
             </div>
@@ -64,6 +67,18 @@ $appIos = SiteInfo::get('app_ios');
             </div>
         </div>
         <div class="footer_bottom">
+            <p><?= implode(' · ', array_filter([
+                Html::encode(SiteInfo::get('name', '1Kho')),
+                SiteInfo::get('tax_code') !== '' ? 'MST: ' . Html::encode(SiteInfo::get('tax_code')) : '',
+                Html::encode(SiteInfo::get('address')),
+                SiteInfo::get('working_hours') !== '' ? 'Giờ làm việc: ' . Html::encode(SiteInfo::get('working_hours')) : '',
+            ])) ?></p>
+            <p>
+                <?php foreach (['facebook' => 'Facebook', 'shopee' => 'Shopee', 'bct_url' => 'Đã thông báo Bộ Công Thương'] as $key => $label): ?>
+                    <?php if (preg_match('#^https?://#i', SiteInfo::get($key))): ?><a href="<?= Html::encode(SiteInfo::get($key)) ?>" target="_blank" rel="noopener"><?= $label ?></a> · <?php endif; ?>
+                <?php endforeach; ?>
+                <a href="#" data-consent-open>Tuỳ chọn cookie</a>
+            </p>
             <p>© <?= date('Y') ?> <?= Html::encode(SiteInfo::get('name', '1Kho')) ?>. All rights reserved.</p>
         </div>
     </div>

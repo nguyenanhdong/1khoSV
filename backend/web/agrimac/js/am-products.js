@@ -43,7 +43,7 @@
     function loadPage(page) {
         if (state.xhr) state.xhr.abort();
         $('#am-product-grid').css('opacity', .5);
-        state.xhr = AM.lookup('products', { q: state.q, cat: state.cat === 'all' ? '' : state.cat, page: page || 1, perPage: 24 })
+        state.xhr = AM.lookup('products', { q: state.q, state: state.publish || '', cat: state.cat === 'all' ? '' : state.cat, page: page || 1, perPage: 24 })
             .done(function (res) {
                 AM.replace(products, res.rows);
                 $.extend(state, { page: res.page, pages: res.pages, total: res.total });
@@ -76,7 +76,7 @@
                 '<div style="padding:12px 14px">' +
                 '<div style="font-weight:800;font-size:12px;margin-bottom:3px;line-height:1.3">' + AM.esc(p.name) + '</div>' +
                 '<div style="font-size:10px;color:#9ca3af;margin-bottom:4px">#' + AM.esc(p.id) + ' · ' + AM.esc(cat ? cat.name.split('(')[0].trim() : '—') + '</div>' +
-                '<div style="font-size:10px;color:#6b7280;margin-bottom:6px">' + AM.esc(specsOf(p)) + '</div>' +
+                '<div style="font-size:10px;color:#6b7280;margin-bottom:6px">' + AM.esc(specsOf(p)) + ' · <b style="color:' + (p.webShow ? '#059669' : p.publishState === 'pending' ? '#d97706' : '#9ca3af') + '">' + (p.webShow ? '🌐 ' : '') + AM.esc((cfg.states || {})[p.publishState] || 'Nháp') + '</b></div>' +
                 '<div style="font-size:13px;font-weight:800;color:#059669;margin-bottom:3px">' + AM.money(p.price) + ' <span style="font-size:10px;color:#9ca3af;font-weight:600">/' + AM.esc(p.unit || 'Cái') + '</span></div>' +
                 (p.dealerPrice ? '<div style="font-size:10px;color:#6b7280;margin-bottom:3px">Giá đại lý: <b style="color:#0369a1">' + AM.money(p.dealerPrice) + '</b></div>' : '') +
                 '<div style="font-size:10px;color:#9ca3af;margin-bottom:' + (canAssemble(p) ? 3 : 8) + 'px">Vốn: ' + AM.money(p.cost) + ' · NCC: ' + AM.esc(sup ? sup.name.split(' ')[0] : '—') + '</div>' +
@@ -296,7 +296,7 @@
 
     function renderImages() {
         var html = state.images.map(function (img, i) {
-            return '<div class="am-img-tile' + (i === 0 ? ' cover' : '') + '" data-key="' + img.key + '">' +
+            return '<div draggable="true" class="am-img-tile' + (i === 0 ? ' cover' : '') + '" data-key="' + img.key + '">' +
                 '<img src="' + AM.esc(img.preview || img.url) + '" alt="">' +
                 (i === 0 ? '<span class="am-img-cover">ẢNH ĐẠI DIỆN</span>' : '') +
                 (img.uploading
@@ -383,8 +383,15 @@
         $('#am-pm-title').text(p ? '✏️ Sửa sản phẩm ' + p.id : '🚜 Thêm sản phẩm mới');
         $('#am-pm-sub').text(p ? 'Tồn kho hiện tại: ' + p.stock + ' chiếc (thay đổi qua phiếu kho)' : 'Tồn kho ban đầu = 0, tăng khi tạo phiếu nhập kho hoặc hoàn tất lắp ráp');
         $('#am-pm-submit').text(p ? '💾 Cập nhật' : '💾 Lưu sản phẩm');
+        // Kinh doanh không tự đăng: chỉ thấy các trạng thái được phép + trạng thái hiện tại
+        var current = p ? p.publishState : 'draft';
+        $f.find('[name="publishState"]').html($.map(cfg.states || {}, function (label, k) {
+            return cfg.isAdmin || k === current || ['published', 'scheduled'].indexOf(k) < 0 ? '<option value="' + k + '">' + AM.esc(label) + '</option>' : null;
+        }).join(''));
+        $f.find('[name="seoApproved"]').find('option').prop('disabled', false).filter(function () { return !cfg.isAdmin && this.value !== String(p ? p.seoApproved : 0); }).prop('disabled', true);
+        $('#am-pm-prices').prop('open', false).toggle(!!p).find('div').text('');
         if (p) {
-            $.each(['name', 'catId', 'sourceType', 'supId', 'price', 'dealerPrice', 'cost', 'unit', 'weight', 'minStock', 'description'], function (_, k) {
+            $.each(['name', 'catId', 'sourceType', 'supId', 'price', 'dealerPrice', 'cost', 'unit', 'weight', 'minStock', 'description', 'publishState', 'publishAt', 'productType', 'compatModels', 'imageAlts', 'videos', 'documents', 'relatedCodes', 'focusKeyword', 'ogImage', 'canonicalUrl', 'noindex', 'seoApproved', 'slug', 'brand', 'model', 'imageAlt', 'metaTitle', 'metaDescription', 'priceContact', 'specTable', 'faq'], function (_, k) {
                 $f.find('[name="' + k + '"]').val(p[k] === undefined || p[k] === null ? '' : p[k]);
             });
             $f.find('[name="code"]').val(p.id);
@@ -394,10 +401,37 @@
             $f.find('[name="minStock"]').val(3);
             $f.find('[name="unit"]').val('Cái');
         }
+        $f.find('[name="slug"]').prop('readonly', !!(p && p.slugLocked));
+        $('#am-brand-list').html((cfg.brands || []).map(function (b) { return '<option value="' + AM.esc(b) + '">'; }).join(''));
+        renderCounters();
         pmBom = ((p && boms[p.name]) || []).map(function (b) { return { id: b.id, qty: b.qty }; });
         renderPmBom();
         renderPreview();
+        renderSeoCheck();
         openModal('#am-product-modal');
+    }
+
+    /** Đếm ký tự tiêu đề / mô tả SEO, tô đỏ khi ngoài khoảng khuyến nghị */
+    function renderCounters() {
+        $.each({ metaTitle: [0, 60], metaDescription: [120, 160] }, function (k, range) {
+            var n = $.trim($('#am-product-form [name="' + k + '"]').val()).length;
+            $('[data-count="' + k + '"]').text(n ? '(' + n + '/' + range[1] + ')' : '').css('color', n && (n > range[1] || n < range[0]) ? '#ef4444' : '#9ca3af');
+        });
+    }
+
+    /** Cảnh báo SEO (không chặn lưu): từ khóa chính có trong tiêu đề, mô tả, alt; độ dài */
+    function renderSeoCheck() {
+        var d = readForm($('#am-product-form')), kw = d.focusKeyword.toLowerCase(), warn = [];
+        var has = function (v) { return (v || '').toLowerCase().indexOf(kw) >= 0; };
+        if (kw) {
+            if (!has(d.metaTitle || d.name)) warn.push('Tiêu đề chưa chứa từ khóa chính');
+            if (!has(d.metaDescription || d.description)) warn.push('Mô tả chưa chứa từ khóa chính');
+            if (!has(d.imageAlt)) warn.push('Alt ảnh chính chưa chứa từ khóa chính');
+        }
+        if (d.metaTitle.length > 60) warn.push('Tiêu đề SEO dài hơn 60 ký tự');
+        if (d.metaDescription && (d.metaDescription.length < 120 || d.metaDescription.length > 160)) warn.push('Mô tả SEO nên dài 120–160 ký tự');
+        $('#am-pm-seo').html(warn.length ? '<div style="font-size:12px;color:#b45309;background:#fffbeb;border-radius:8px;padding:8px 12px">⚠ ' + warn.map(AM.esc).join('<br>⚠ ') + '</div>'
+            : kw ? '<div style="font-size:12px;color:#059669">✓ Tiêu đề, mô tả và alt đều có từ khóa chính</div>' : '');
     }
 
     function renderPreview() {
@@ -412,6 +446,9 @@
                 ';border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">' +
                 '<span style="font-size:12px;color:#6b7280">' + (ok ? '💹 Lãi gộp dự kiến / máy' : '⚠ Giá vốn đang cao hơn giá bán') + '</span>' +
                 '<span style="font-weight:900;font-size:15px;color:' + (ok ? '#059669' : '#ef4444') + '">' + (ok ? AM.money(profit) : '-' + AM.money(-profit)) + ' (' + pct + '%)</span></div>';
+        }
+        if (cost > 0 && +d.dealerPrice > 0 && +d.dealerPrice < cost) {
+            html += '<div style="color:#ef4444;font-weight:700;font-size:12px;margin-top:6px">⚠ Giá đại lý thấp hơn giá vốn ' + AM.money(cost - d.dealerPrice) + '</div>';
         }
         $('#am-pm-preview').html(html);
     }
@@ -443,6 +480,11 @@
         }
         var $btn = $('#am-pm-submit'), label = $btn.text();
         $btn.prop('disabled', true).text('⏳ Đang lưu...');
+        var bomTotal = bomCost(pmBom), floor = Math.max(+d.cost || 0, bomTotal);
+        if (floor && +d.price < floor && !window.confirm('Giá bán ' + AM.money(+d.price) + ' thấp hơn giá vốn / định mức ' + AM.money(floor) + '. Vẫn lưu?')) {
+            $btn.prop('disabled', false).text(label);
+            return setError($f, 'price', 'Thấp hơn giá vốn / định mức ' + AM.money(floor));
+        }
         AM.api('product.save', $.extend({}, d, {
             id: state.editingId || '', images: state.images.map(function (img) { return img.url; }),
             bomSent: 1, bom: pmBom
@@ -503,6 +545,37 @@
             clearTimeout(searchTimer);
             searchTimer = setTimeout(function () { state.q = q; loadPage(1); }, 300);
         });
+        $('#am-product-state').on('change', function () { state.publish = this.value; loadPage(1); });
+        $('#am-pm-prices').on('toggle', function () {
+            if (!this.open || !state.editingId) return;
+            var $box = $(this).find('div').text('Đang tải...');
+            AM.lookup('price-log', { code: state.editingId }).done(function (res) {
+                $box.html((res.rows || []).map(function (r) {
+                    return '<div>' + AM.esc(r.date) + ' · ' + AM.esc(r.field) + ': ' + AM.money(r.price) + ' → <b>' + AM.money(r.newPrice) + '</b> · ' + AM.esc(r.by) + '</div>';
+                }).join('') || 'Chưa có lần đổi giá nào');
+            }).fail(function () { $box.text('Không tải được lịch sử giá'); });
+        });
+        $('#am-product-form').on('click', '[data-spec-template]', function (e) {
+            e.preventDefault();
+            var $f = $('#am-product-form'), type = (cfg.types || {})[$f.find('[name="productType"]').val()], $t = $f.find('[name="specTable"]');
+            if (!type) return setError($f, 'productType', 'Chọn loại sản phẩm trước');
+            var lines = $t.val().split('\n').filter(function (l) { return $.trim(l); });
+            type.specs.forEach(function (s) {
+                var p = s.split('|');
+                if (!lines.some(function (l) { return $.trim(l.split('|')[0]).toLowerCase() === p[0].toLowerCase(); })) lines.push(p[0] + ' | ' + (p[1] || ''));
+            });
+            $t.val(lines.join('\n')).trigger('focus');
+        }).on('click', '[data-doc-upload]', function (e) { e.preventDefault(); $('#am-pm-doc').val('').trigger('click'); });
+        $('#am-pm-doc').on('change', function () {
+            var file = this.files[0], $f = $('#am-product-form'), fd = new FormData();
+            if (!file) return;
+            fd.append('file', file);
+            $.ajax({ url: AM.url('upload-doc'), type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' }).done(function (res) {
+                if (!res || !res.status) return setError($f, 'documents', (res && res.message) || 'Tải file thất bại');
+                var $t = $f.find('[name="documents"]');
+                $t.val($.trim($t.val() + '\n' + file.name.replace(/\.pdf$/i, '').replace(/\|/g, ' ') + ' | ' + res.url));
+            }).fail(function (x) { setError($f, 'documents', 'Tải file thất bại (HTTP ' + x.status + ')'); });
+        });
         $('[data-action="new-product"]').on('click', function () { openProductForm(null); });
         // ?edit=SP001: mở thẳng form sửa (link "Khai báo ngay" từ đơn lắp ráp), cuộn tới khung linh kiện
         var editCode = AM.query('edit');
@@ -536,6 +609,8 @@
                 if (e.key === 'Enter') { e.preventDefault(); saveQuick($(this).closest('[data-quick-box]').data('quick-box')); }
             });
         $('#am-product-form').on('change', '[name="sourceType"],[name="unit"]', renderPmBom).on('input', '[name="cost"]', renderPmBom);
+        $('#am-product-form').on('input', '[name="metaTitle"],[name="metaDescription"]', renderCounters)
+            .on('input', '[name="metaTitle"],[name="metaDescription"],[name="focusKeyword"],[name="imageAlt"],[name="name"],[name="description"]', renderSeoCheck);
         $('#am-product-form').on('submit', function (e) { e.preventDefault(); saveProduct(); })
             .on('input change', 'input:not([type=file]),select', function () {
                 $(this).closest('.am-field').removeClass('has-error').find('.am-field-error').text('');
@@ -550,9 +625,24 @@
                 state.images.unshift(img);
                 renderImages();
             })
+            .on('dragstart', '.am-img-tile', function (e) {
+                state.dragKey = $(this).data('key');
+                e.originalEvent.dataTransfer.effectAllowed = 'move';
+                e.originalEvent.dataTransfer.setData('text/plain', state.dragKey);
+            })
+            .on('dragend', function () { state.dragKey = null; })
             .on('dragover dragenter', function (e) { e.preventDefault(); $(this).addClass('drag'); })
             .on('dragleave drop', function (e) { e.preventDefault(); $(this).removeClass('drag'); })
-            .on('drop', function (e) { addFiles(e.originalEvent.dataTransfer.files); });
+            .on('drop', function (e) {
+                if (!state.dragKey) return addFiles(e.originalEvent.dataTransfer.files);
+                var from = state.images.findIndex(function (x) { return x.key === state.dragKey; });
+                var target = $(e.target).closest('.am-img-tile').data('key');
+                var to = state.images.findIndex(function (x) { return x.key === target; });
+                state.dragKey = null;
+                if (from < 0 || to < 0 || from === to) return;
+                state.images.splice(to, 0, state.images.splice(from, 1)[0]);
+                renderImages();
+            });
         $('#am-pm-file').on('change', function () { addFiles(this.files); });
         $('#am-category-form').on('submit', function (e) { e.preventDefault(); saveCategory(); });
         $('#am-product-grid').on('click', '[data-order]', function () {

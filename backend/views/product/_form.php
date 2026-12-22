@@ -31,7 +31,7 @@ if(!$model->isNewRecord){
                 <?= $form->field($model, 'length')->textInput(['type' => 'number','maxlength' => true]) ?>
                 <?= $form->field($model, 'fee_ship')->textInput(['type' => 'number','maxlength' => true]) ?>
                 <?= $form->field($model, 'is_highlight')->checkbox(['uncheck' => 0, 'value' => 1]); ?>
-                <?= $form->field($model, 'status')->checkbox(['uncheck' => 0, 'value' => 1, 'label' => 'Hiển thị',]); ?>
+                <p class="text-muted">Bật/tắt hiển thị trên web ở trang <a href="/agrimac/products?edit=<?= \yii\helpers\Html::encode($model->code) ?>">Sản phẩm</a>.</p>
             </div>
         </div>
         <div class="col-lg-4">

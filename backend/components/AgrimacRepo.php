@@ -44,6 +44,12 @@ class AgrimacRepo
     /* ---------------- Danh mục gốc ---------------- */
 
     /** Cây chuyên mục (cha → con), count = số sản phẩm của mục (mục cha gồm cả mục con). */
+    /** Thương hiệu đã dùng (gợi ý khi nhập sản phẩm) */
+    public static function brands()
+    {
+        return (new Query())->select('brand')->distinct()->from('product')->where(['is_delete' => 0])->andWhere(['not', ['brand' => null]])->orderBy('brand')->column();
+    }
+
     public static function categories()
     {
         return self::once('categories', function () {
@@ -129,7 +135,7 @@ class AgrimacRepo
 
     private static function productQuery()
     {
-        return (new Query())->select(['p.*', 'sup_code' => 's.code'])->from('product p')
+        return (new Query())->select(['p.*', 'sup_code' => 's.code', 'compat_models' => "(SELECT GROUP_CONCAT(c.model ORDER BY c.model SEPARATOR ', ') FROM product_compat c WHERE c.product_id = p.id)"])->from('product p')
             ->leftJoin('supplier s', 's.id = p.supplier_id')->where(['p.is_delete' => 0]);
     }
 
@@ -143,6 +149,14 @@ class AgrimacRepo
             'specs' => $p['specs'], 'hp' => $p['horsepower'] !== null ? (int)$p['horsepower'] : null, 'drive' => $p['drive_type'],
             'weight' => $p['weight'] ? (int)$p['weight'] : null, 'sourceType' => $p['source_type'], 'minStock' => (int)$p['min_stock'],
             'description' => (string)$p['description'], 'images' => array_values(array_filter(explode(';', (string)$p['image']))),
+            'webShow' => (int)$p['status'], 'slug' => (string)$p['slug'], 'slugLocked' => !empty($p['published_at']) && !empty($p['slug']),
+            'metaTitle' => (string)$p['meta_title'], 'metaDescription' => (string)$p['meta_description'],
+            'brand' => (string)$p['brand'], 'model' => (string)$p['model'], 'imageAlt' => (string)$p['image_alt'],
+            'publishState' => (string)$p['publish_state'], 'publishAt' => $p['publish_at'] ? date('Y-m-d\TH:i', strtotime($p['publish_at'])) : '',
+            'productType' => (string)$p['product_type'], 'ogImage' => (string)$p['og_image'], 'canonicalUrl' => (string)$p['canonical_url'], 'noindex' => (int)$p['noindex'],
+            'focusKeyword' => (string)$p['focus_keyword'], 'imageAlts' => (string)$p['image_alts'], 'videos' => (string)$p['videos'], 'documents' => (string)$p['documents'],
+            'relatedCodes' => (string)$p['related_codes'], 'seoApproved' => (int)$p['seo_approved'], 'compatModels' => (string)$p['compat_models'],
+            'priceContact' => (int)$p['price_contact'], 'specTable' => (string)$p['spec_table'], 'faq' => (string)$p['faq'],
         ];
     }
 
@@ -158,17 +172,46 @@ class AgrimacRepo
         return $codes ? array_map([self::class, 'productRow'], self::productQuery()->andWhere(['p.code' => $codes])->orderBy('p.code')->all()) : [];
     }
 
+    /** Lịch sử đổi giá của một sản phẩm, mới nhất trước */
+    public static function priceLog($code)
+    {
+        $labels = ['price' => 'Giá bán lẻ', 'price_dealer' => 'Giá đại lý', 'cost_price' => 'Giá vốn'];
+        return array_map(function ($r) use ($labels) {
+            return ['field' => $labels[$r['field']] ?? $r['field'], 'price' => (int)$r['old_value'], 'newPrice' => (int)$r['new_value'], 'by' => $r['by'] ?: '—', 'date' => self::vnDate($r['created_at'], true)];
+        }, (new Query())->select(['l.*', 'by' => 'e.fullname'])->from('product_price_log l')->innerJoin('product p', 'p.id = l.product_id')
+            ->leftJoin('employee e', 'e.id = l.created_by')->where(['p.code' => (string)$code])->orderBy(['l.id' => SORT_DESC])->limit(50)->all());
+    }
+
+    /** Đơn nằm quá STUCK_DAYS ngày ở bước do vai trò này phụ trách (CEO thấy tất cả) */
+    public static function stuckOrders($role)
+    {
+        $rows = (new Query())->from('dealer_order')->select(['code', 'type', 'status', 'since' => 'COALESCE(updated_at, ordered_at)'])
+            ->where(['not in', 'status', ['delivered', 'cancelled']])
+            ->andWhere(['<', new \yii\db\Expression('COALESCE(updated_at, ordered_at)'), date('Y-m-d H:i:s', strtotime('-' . D::STUCK_DAYS . ' days'))])->orderBy(['since' => SORT_ASC])->all();
+        $out = [];
+        foreach ($rows as $r) {
+            $owners = $r['status'] === 'exported' ? [$r['type'] === 'assembly' ? 'assembly' : 'delivery'] : (D::STATUS_OWNER[$r['status']] ?? []);
+            if ($role === 'admin' || in_array($role, $owners, true)) {
+                $out[] = ['code' => $r['code'], 'status' => D::orderStatusLabel($r['type'], $r['status']), 'days' => (int)floor((time() - strtotime($r['since'])) / 86400)];
+            }
+        }
+        return $out;
+    }
+
     /** Danh sách có phân trang. $cat là chuyên mục cha thì gồm cả sản phẩm của mục con. */
-    public static function productList($q = '', $cat = '', $page = 1, $perPage = 24)
+    public static function productList($q = '', $cat = '', $page = 1, $perPage = 24, $state = '')
     {
         $query = self::productQuery();
+        if (isset(D::PUBLISH_STATES[$state])) {
+            $query->andWhere(['p.publish_state' => $state]);
+        }
         if ($cat !== '' && $cat !== null) {
             $ids = (new Query())->select('id')->from('category')->where(['parent_id' => (int)$cat, 'is_delete' => 0])->column();
             $query->andWhere(['p.category_id' => array_merge([(int)$cat], array_map('intval', $ids))]);
         }
         $q = trim((string)$q);
         if ($q !== '') {
-            $query->andWhere(['or', ['like', 'p.name', $q], ['like', 'p.code', $q]]);
+            $query->andWhere(['or', ['like', 'p.name', $q], ['like', 'p.code', $q], ['like', 'p.model', $q]]);
         }
         $total = (int)(clone $query)->count();
         $perPage = max(1, min(100, (int)$perPage));
@@ -477,7 +520,7 @@ class AgrimacRepo
                 return [
                     'id' => $d['code'], 'name' => $d['name'], 'province' => $d['province'], 'contact' => $d['phone'], 'contactName' => $d['contact_name'],
                     'level' => D::DEALER_LEVEL_CODES[$d['level']], 'limit' => (int)$d['credit_limit'], 'debt' => (int)$d['current_debt'],
-                    'total' => (int)$d['total_purchase'], 'taxCode' => $d['tax_code'], 'address' => $d['address'],
+                    'total' => (int)$d['total_purchase'], 'taxCode' => $d['tax_code'], 'address' => $d['address'], 'showOnWeb' => (int)$d['show_on_web'],
                     'history' => array_map(function ($x) {
                         return ['date' => date('d/m', $x['ts']), 'order' => $x['order'], 'val' => $x['val'], 'payment' => $x['payment'], 'kind' => $x['kind']];
                     }, $h),
@@ -786,7 +829,7 @@ class AgrimacRepo
         ];
         // Đơn tồn quá 3 ngày ở một bước (đang xử lý)
         $stuckRows = (new Query())->from('dealer_order')->select(['code', 'type', 'status', 'since' => 'COALESCE(updated_at, ordered_at)'])
-            ->where(['not in', 'status', ['delivered', 'cancelled']])->andWhere(['<', new \yii\db\Expression('COALESCE(updated_at, ordered_at)'), date('Y-m-d H:i:s', strtotime('-3 days'))])
+            ->where(['not in', 'status', ['delivered', 'cancelled']])->andWhere(['<', new \yii\db\Expression('COALESCE(updated_at, ordered_at)'), date('Y-m-d H:i:s', strtotime('-' . D::STUCK_DAYS . ' days'))])
             ->orderBy(['since' => SORT_ASC])->limit(15)->all();
         $stuckRows = array_map(function ($r) {
             return ['code' => $r['code'], 'type' => $r['type'], 'status' => D::orderStatusLabel($r['type'], $r['status']),
@@ -947,6 +990,7 @@ class AgrimacRepo
             return [
                 'id' => self::code('L', $l['id']), 'name' => $l['name'], 'phone' => $l['phone'], 'dealer' => $l['dealer'],
                 'stage' => D::LEAD_STAGE_CODES[$l['stage']], 'sale' => $l['sale'], 'product' => $l['product'],
+                'web' => $l['source'] === 'web', 'province' => (string)$l['province'], 'sourceUrl' => (string)$l['source_url'],
                 'value' => (int)$l['expected_value'], 'notes' => $notes[$l['id']] ?? [],
             ];
         }, $rows);

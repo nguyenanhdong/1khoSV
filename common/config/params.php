@@ -1,6 +1,10 @@
 <?php
 return [
     'adminEmail' => 'admin@example.com',
+    // Tên miền web được gọi API từ trình duyệt (CORS). App di động không cần CORS.
+    'corsOrigins' => ['https://1kho.com.vn', 'https://www.1kho.com.vn', 'https://frontend.1kho.com.vn'],
+    // Tên miền CDN cho ảnh, VD: https://img.1kho.com.vn. Để trống = lấy thẳng từ máy chủ CMS.
+    'imageUrl' => '',
     'supportEmail' => 'support@example.com',
     'senderEmail' => 'noreply@example.com',
     'senderName' => 'Example.com mailer',

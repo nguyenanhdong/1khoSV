@@ -8,6 +8,7 @@ node_modules
 package-lock.json
 common/config/params2.php
 common/config/db.php
+common/config/debug.flag
 logs
 frontend/web/assets
 frontend/web/uploads

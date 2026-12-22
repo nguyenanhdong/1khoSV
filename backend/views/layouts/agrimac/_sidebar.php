@@ -26,12 +26,15 @@ $lastLogin = !empty($identity->last_login) ? date('H:i d/m', strtotime($identity
 
     <?php if ($canSwitch): ?>
     <div class="am-role-box">
-        <div class="am-role-label">XEM THEO VAI TRÒ (ADMIN)</div>
+        <div class="am-role-label">XEM VỚI TƯ CÁCH (CHỈ SUPER ADMIN)</div>
         <select id="am-role-select" class="am-role-select" data-url="<?= Url::to(['/agrimac/dashboard']) ?>">
             <?php foreach (D::ROLES as $key => $r): ?>
                 <option value="<?= $key ?>" <?= $key === $role ? 'selected' : '' ?>><?= $r['icon'] . ' ' . Html::encode($r['label']) ?></option>
             <?php endforeach; ?>
         </select>
+        <?php if ($role !== 'admin'): ?>
+            <div style="font-size:10px;color:#fbbf24;margin-top:5px">Đang xem thử giao diện "<?= Html::encode($roleInfo['label']) ?>". Quyền thật của bạn vẫn là CEO.</div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 
@@ -73,6 +76,7 @@ $lastLogin = !empty($identity->last_login) ? date('H:i d/m', strtotime($identity
             <div class="am-side-name"><?= Html::encode($roleInfo['label']) ?></div>
             <div class="am-side-sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= Html::encode(trim((string)($identity->fullname ?? '')) ?: $identity->username) ?><?= $lastLogin ? ' · ' . Html::encode($lastLogin) : '' ?></div>
         </div>
+        <a class="am-logout" href="<?= Url::to(['/agrimac/security']) ?>" title="Mật khẩu & xác thực hai lớp" aria-label="Mật khẩu và xác thực hai lớp">🔒</a>
         <a class="am-logout" href="<?= Url::to(['/site/logout']) ?>" title="Đăng xuất">⏻</a>
     </div>
 </aside>

@@ -9,7 +9,6 @@
 use yii\helpers\Html;
 use yii\widgets\Breadcrumbs;
 
-$this->title = $q !== '' ? 'Tìm kiếm: ' . $q : 'Tất cả sản phẩm';
 ?>
 <div class="container">
     <?= Breadcrumbs::widget([
@@ -18,11 +17,12 @@ $this->title = $q !== '' ? 'Tìm kiếm: ' . $q : 'Tất cả sản phẩm';
     ]) ?>
     <section class="list_product" id="search_result" data-q="<?= Html::encode($q) ?>">
         <div class="product_top_title justify-content-start">
-            <h2 class="mr-2">
+            <h1 class="mr-2">
                 <?= $q !== '' ? 'Kết quả cho "' . Html::encode($q) . '"' : 'Tất cả sản phẩm' ?>
-            </h2>
+            </h1>
             <span class="color-gray"><?= number_format($total, 0, ',', '.') ?> sản phẩm</span>
         </div>
+        <?= $this->render('_model_filter') ?>
         <?php if ($products): ?>
             <div class="sort_product">
                 <p class="d-none d-lg-block">Sắp xếp theo</p>

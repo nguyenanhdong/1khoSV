@@ -58,6 +58,9 @@ class AgrimacService
         'warranty.activate'    => ['activateWarranty', ['warranty'], ['admin', 'sale']],
         'claim.save'           => ['saveClaim', ['warranty'], ['admin', 'sale']],
         'commission.pay'       => ['payCommission', ['accounting'], ['admin', 'sale']],
+        'review.approve'       => ['approveReview', ['reviews'], ['admin']],
+        'redirect.save'        => ['saveRedirect', ['redirects'], ['admin']],
+        'redirect.delete'      => ['deleteRedirect', ['redirects'], ['admin']],
         'user.create'          => ['createUser', ['users'], ['admin']],
         'user.permission'      => ['setPermission', ['users'], ['admin']],
     ];
@@ -92,9 +95,11 @@ class AgrimacService
     /** @return array ['message' => string, 'data' => mixed] */
     public function run($op, array $data)
     {
+        AuditLog::reset();
         $tx = $this->db->beginTransaction();
         try {
             $result = $this->{self::OPS[$op][0]}($data);
+            AuditLog::write($op, preg_replace('/^✓\s*/u', '', (string)$result['message']));
             $tx->commit();
         } catch (\Throwable $e) {
             $tx->rollBack();
@@ -169,7 +174,27 @@ class AgrimacService
 
     private function update($table, array $row, $where)
     {
+        AuditLog::collect($table, $row, $where);
+        if ($table === 'product') {
+            $this->logPrices($row, $where);
+        }
         return $this->db->createCommand()->update($table, $row, $where)->execute();
+    }
+
+    /** Ghi lịch sử mỗi khi giá lẻ, giá đại lý hoặc giá vốn đổi */
+    private function logPrices(array $row, $where)
+    {
+        $fields = array_intersect(['price', 'price_dealer', 'cost_price'], array_keys($row));
+        if (!$fields) {
+            return;
+        }
+        foreach ((new Query())->select(array_merge(['id'], $fields))->from('product')->where($where)->all($this->db) as $old) {
+            foreach ($fields as $f) {
+                if (is_numeric($row[$f]) && (int)$old[$f] !== (int)$row[$f]) {
+                    $this->insert('product_price_log', ['product_id' => $old['id'], 'field' => $f, 'old_value' => (int)$old[$f], 'new_value' => (int)$row[$f], 'created_by' => $this->userId, 'created_at' => date('Y-m-d H:i:s')]);
+                }
+            }
+        }
     }
 
     private function isoDate($value, $field, array &$errors, $allowFuture = false)
@@ -246,6 +271,8 @@ class AgrimacService
         if (count($images) > 20) {
             $errors['images'] = 'Tối đa 20 ảnh';
         }
+        $old = $id ? (new Query())->from('product')->where(['id' => $id])->one($this->db) : [];
+        $web = $this->readProductWeb($d, $id, $old, $name, $catId, $images, $errors);
         // Linh kiện cấu thành (BOM): chỉ với sản phẩm tự lắp; gửi kèm cờ bomSent để phân biệt "không gửi" với "xoá hết"
         $bom = null;
         if (!empty($d['bomSent'])) {
@@ -254,7 +281,6 @@ class AgrimacService
         $this->fail($errors);
 
         // Công suất / hệ dẫn động không còn nhập ở CMS: giữ nguyên giá trị cũ trong DB
-        $old = $id ? (new Query())->select(['horsepower', 'drive_type'])->from('product')->where(['id' => $id])->one($this->db) : [];
         $specs = implode(' · ', array_filter([
             !empty($old['horsepower']) ? $old['horsepower'] . 'HP' : null, $old['drive_type'] ?? null, $nums['weight'] ? $nums['weight'] . 'kg' : null,
         ]));
@@ -264,17 +290,20 @@ class AgrimacService
             'cost_price' => (int)$nums['cost'], 'weight' => $nums['weight'],
             'specs' => $specs ?: ($this->str($d, 'specs') ?: null), 'min_stock' => $nums['minStock'] === null ? 3 : $nums['minStock'],
             'description' => $this->str($d, 'description', 65000), 'image' => implode(';', $images),
-        ];
+        ] + $web + ['content_updated_at' => date('Y-m-d H:i:s')];
         if ($id) {
             $this->update('product', $row, ['id' => $id]);
         } else {
-            $newId = $this->insert('product', array_merge($row, ['quantity_in_stock' => 0, 'price_discount' => 0, 'status' => 1, 'is_delete' => 0]));
+            $newId = $this->insert('product', array_merge($row, ['quantity_in_stock' => 0, 'price_discount' => 0, 'is_delete' => 0]));
             $code = 'SP' . str_pad((string)$newId, 5, '0', STR_PAD_LEFT);
             $this->update('product', ['code' => $code], ['id' => $newId]);
         }
         $bomNote = '';
+        $productId = $id ?: $newId;
+        if (isset($d['compatModels'])) {
+            $this->writeCompat($productId, (string)$d['compatModels']);
+        }
         if ($bom !== null) {
-            $productId = $id ?: $newId;
             $bomCost = $this->writeBom($productId, $bom);
             // Chưa nhập giá vốn → lấy theo tổng linh kiện
             if ($bom && $nums['cost'] === null) {
@@ -285,6 +314,184 @@ class AgrimacService
         return ['message' => ($id ? '✓ Đã cập nhật "' : '✓ Đã thêm sản phẩm "') . $name . '" (' . $code . ')' . $bomNote, 'data' => [
             'product' => R::product($code), 'categories' => R::categories(), 'boms' => (object)R::defaultBoms(),
         ]];
+    }
+
+    /**
+     * Thông tin hiển thị web + SEO của sản phẩm. Form không gửi webSent (VD gọi từ nơi khác) → giữ nguyên, sản phẩm mới thì Tắt.
+     * Bật "Hiển thị trên web" cần đủ: tên, danh mục, thương hiệu, mô tả, ảnh chính có alt.
+     */
+    private function readProductWeb(array $d, $id, array $old, $name, $catId, array $images, array &$errors)
+    {
+        $wasOn = $id && (int)$old['status'] === 1;
+        if (empty($d['webSent'])) {
+            return $id ? [] : ['status' => 0, 'publish_state' => 'draft', 'slug' => \backend\models\Product::uniqueSlug($name)];
+        }
+        // Nơi gọi cũ / CSV chỉ gửi webShow (1 = đăng, 0 = không hiện)
+        $state = (string)($d['publishState'] ?? '');
+        if ($state === '') {
+            $oldState = $old['publish_state'] ?? 'draft';
+            $state = (string)($d['webShow'] ?? '0') === '1' ? 'published' : ($oldState === 'published' ? 'hidden' : $oldState);
+            if ($state === 'published' && !$wasOn && $this->role !== 'admin') {
+                $state = 'pending';
+            }
+        }
+        $row = ['publish_at' => null];
+        if (!isset(D::PUBLISH_STATES[$state])) {
+            $errors['publishState'] = 'Trạng thái không hợp lệ';
+        } elseif ($this->role !== 'admin' && in_array($state, ['published', 'scheduled'], true) && $state !== ($old['publish_state'] ?? '')) {
+            $errors['publishState'] = 'Chỉ CEO / Quản lý được đăng. Chọn "Chờ duyệt" để gửi duyệt.';
+        }
+        if ($state === 'scheduled') {
+            $at = strtotime(str_replace('T', ' ', $this->str($d, 'publishAt', 20)) ?: '');
+            if (!$at || ($at <= time() && ($old['publish_state'] ?? '') !== 'scheduled')) {
+                $errors['publishAt'] = 'Chọn giờ đăng ở tương lai';
+            } else {
+                $row['publish_at'] = date('Y-m-d H:i:s', $at);
+            }
+        }
+        $on = $state === 'published';
+        $row += ['status' => $on ? 1 : 0, 'publish_state' => $state];
+        $text = function ($k, $max) use ($d) { return $this->str($d, $k, $max) ?: null; };
+        if (array_key_exists('productType', $d)) {
+            $row['product_type'] = isset(D::PRODUCT_TYPES[$d['productType']]) ? $d['productType'] : null;
+        }
+        foreach (['ogImage' => ['og_image', 255], 'canonicalUrl' => ['canonical_url', 500], 'focusKeyword' => ['focus_keyword', 120], 'imageAlts' => ['image_alts', 3000],
+            'videos' => ['videos', 3000], 'documents' => ['documents', 3000], 'relatedCodes' => ['related_codes', 255]] as $k => [$col, $max]) {
+            if (array_key_exists($k, $d)) {
+                $row[$col] = $text($k, $max);
+            }
+        }
+        if (array_key_exists('noindex', $d)) {
+            $row['noindex'] = (string)$d['noindex'] === '1' ? 1 : 0;
+        }
+        if (array_key_exists('seoApproved', $d)) {
+            $row['seo_approved'] = (string)$d['seoApproved'] === '1' ? 1 : 0;
+            if ($this->role !== 'admin' && $row['seo_approved'] !== (int)($old['seo_approved'] ?? 0)) {
+                $errors['seoApproved'] = 'Chỉ CEO / Quản lý được đánh dấu đã duyệt SEO';
+            }
+        }
+        if (!empty($row['og_image']) && !preg_match('#^(/uploads/|https://)[^\s;]+$#', $row['og_image'])) {
+            $errors['ogImage'] = 'Dùng đường dẫn /uploads/... hoặc https://...';
+        }
+        if (!empty($row['canonical_url']) && !preg_match('#^https://[^\s]+$#', $row['canonical_url'])) {
+            $errors['canonicalUrl'] = 'Phải là địa chỉ đầy đủ bắt đầu bằng https://';
+        }
+        foreach (['videos' => 'videos', 'documents' => 'documents'] as $k => $col) {
+            foreach (empty($row[$col]) ? [] : (\backend\models\Product::pairs($row[$col]) ?? [['', '']]) as [$title, $url]) {
+                if (!preg_match($k === 'videos' ? '#^(https://(www\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]{11}|(https://|/uploads/)[^\s]+\.mp4$)#i' : '#^(https://|/uploads/)[^\s]+\.pdf$#i', $url)) {
+                    $errors[$k] = $k === 'videos' ? 'Mỗi dòng: Tiêu đề | link YouTube hoặc file .mp4' : 'Mỗi dòng: Tiêu đề | link file .pdf';
+                }
+            }
+        }
+        if (!empty($row['related_codes'])) {
+            $codes = array_values(array_unique(array_filter(array_map('trim', explode(',', $row['related_codes'])))));
+            if (count(R::productsByCodes($codes)) !== count($codes)) {
+                $errors['relatedCodes'] = 'Có mã sản phẩm không tồn tại';
+            }
+            $row['related_codes'] = implode(',', $codes);
+        }
+        if (isset($d['specTable'])) {
+            // Bỏ các dòng mẫu chưa điền giá trị ("Công suất | ")
+            $d['specTable'] = implode("\n", array_filter(preg_split('/\R/u', (string)$d['specTable']), function ($l) { return !preg_match('/^[^|]+\|\s*(HP|kg|tháng|mm|lít)?\s*$/u', $l); }));
+        }
+        foreach (['metaTitle' => ['meta_title', 120], 'metaDescription' => ['meta_description', 320], 'brand' => ['brand', 60], 'model' => ['model', 60], 'imageAlt' => ['image_alt', 255], 'specTable' => ['spec_table', 10000], 'faq' => ['faq', 10000]] as $k => [$col, $max]) {
+            $row[$col] = $this->str($d, $k, $max) ?: null;
+        }
+        $row['price_contact'] = (string)($d['priceContact'] ?? '0') === '1' ? 1 : 0;
+        foreach (['specTable' => 'spec_table', 'faq' => 'faq'] as $k => $col) {
+            if ($row[$col] !== null && \backend\models\Product::pairs($row[$col]) === null) {
+                $errors[$k] = 'Mỗi dòng cần đúng dạng: Tên | Nội dung';
+            }
+        }
+        if ($row['meta_description'] !== null && (new Query())->from('product')->where(['is_delete' => 0, 'meta_description' => $row['meta_description']])
+                ->andFilterWhere(['<>', 'id', $id])->exists($this->db)) {
+            $errors['metaDescription'] = 'Mô tả SEO trùng với sản phẩm khác';
+        }
+
+        $locked = $id && !empty($old['published_at']) && !empty($old['slug']);
+        $slug = \backend\models\Product::makeSlug($this->str($d, 'slug'));
+        if ($locked) {
+            if ($slug !== '' && $slug !== $old['slug']) {
+                $errors['slug'] = 'Alias đã khoá vì sản phẩm đã từng đăng lên web';
+            }
+        } elseif ($slug === '') {
+            $row['slug'] = \backend\models\Product::uniqueSlug($name, $id);
+        } elseif ((new Query())->from('product')->where(['slug' => $slug])->andFilterWhere(['<>', 'id', $id])->exists($this->db)) {
+            $errors['slug'] = 'Alias đã được dùng cho sản phẩm khác';
+        } else {
+            $row['slug'] = $slug;
+        }
+
+        if (in_array($state, ['published', 'scheduled', 'pending'], true) && !$wasOn) {
+            $missing = array_keys(array_filter([
+                'tên' => $name === '', 'danh mục' => !$catId, 'thương hiệu' => $row['brand'] === null,
+                'mô tả' => trim(strip_tags($this->str($d, 'description', 65000))) === '', 'ảnh chính' => !$images, 'alt ảnh chính' => $row['image_alt'] === null,
+            ]));
+            if ($missing) {
+                $errors['publishState'] = $errors['webShow'] = 'Chưa đăng được, còn thiếu: ' . implode(', ', $missing);
+            }
+        }
+        if ($on && empty($old['published_at'])) {
+            $row['published_at'] = date('Y-m-d H:i:s');
+        }
+        return $row;
+    }
+
+    /** "MX5000, L3408" → bảng tương thích */
+    private function writeCompat($productId, $text)
+    {
+        $this->db->createCommand()->delete('product_compat', ['product_id' => $productId])->execute();
+        $done = [];
+        foreach (preg_split('/[,\n]+/u', $text) as $model) {
+            $model = mb_substr(trim($model), 0, 60);
+            $slug = \backend\models\Product::makeSlug($model);
+            if ($slug !== '' && !isset($done[$slug])) {
+                $done[$slug] = true;
+                $this->db->createCommand()->insert('product_compat', ['product_id' => $productId, 'model' => $model, 'model_slug' => $slug])->execute();
+            }
+        }
+    }
+
+    /* ======================= Đánh giá & chuyển hướng ======================= */
+
+    private function approveReview(array $d)
+    {
+        $id = (int)($d['id'] ?? 0);
+        $state = (int)($d['state'] ?? 0);
+        if (!in_array($state, [1, 2], true) || !(new Query())->from('product_review')->where(['id' => $id])->exists($this->db)) {
+            throw new Invalid(['id' => 'Đánh giá không hợp lệ']);
+        }
+        $this->update('product_review', ['is_approved' => $state], ['id' => $id]);
+        return ['message' => $state === 1 ? '✓ Đã duyệt đánh giá #' . $id : '✓ Đã từ chối đánh giá #' . $id, 'data' => []];
+    }
+
+    private function saveRedirect(array $d)
+    {
+        $from = '/' . trim((string)parse_url($this->str($d, 'from', 500), PHP_URL_PATH), '/');
+        $to = $this->str($d, 'to', 500);
+        $errors = [];
+        if ($from === '/' || strlen($from) > 190) {
+            $errors['from'] = 'Nhập đường dẫn cũ, ví dụ /san-pham-cu';
+        }
+        if (!preg_match('#^(/(?!/)|https://)[^\s]*$#', $to)) {
+            $errors['to'] = 'Nhập đường dẫn mới bắt đầu bằng / hoặc https://';
+        } elseif ($to === $from || (new Query())->from('url_redirect')->where(['from_path' => (string)parse_url($to, PHP_URL_PATH)])->exists($this->db)) {
+            $errors['to'] = 'Địa chỉ đích lại là một đường dẫn đang chuyển hướng (tạo vòng lặp)';
+        }
+        $this->fail($errors);
+        $this->db->createCommand()->upsert('url_redirect', ['from_path' => $from, 'to_url' => $to, 'created_at' => date('Y-m-d H:i:s')], ['to_url' => $to])->execute();
+        $this->db->createCommand()->delete('not_found_log', ['path' => $from])->execute();
+        return ['message' => '✓ Đã lưu chuyển hướng ' . $from . ' → ' . $to, 'data' => []];
+    }
+
+    private function deleteRedirect(array $d)
+    {
+        $row = (new Query())->from('url_redirect')->where(['id' => (int)($d['id'] ?? 0)])->one($this->db);
+        if (!$row) {
+            throw new Invalid(['id' => 'Chuyển hướng không tồn tại']);
+        }
+        $this->db->createCommand()->delete('url_redirect', ['id' => $row['id']])->execute();
+        return ['message' => '✓ Đã xoá chuyển hướng ' . $row['from_path'], 'data' => []];
     }
 
     private function saveCategory(array $d)
@@ -300,7 +507,7 @@ class AgrimacService
         if ((new Query())->from('category')->where(['is_delete' => 0, 'name' => $name, 'parent_id' => $parentId])->exists($this->db)) {
             throw new Invalid(['name' => 'Danh mục đã tồn tại']);
         }
-        $id = $this->insert('category', ['name' => $name, 'status' => 1, 'parent_id' => $parentId, 'is_delete' => 0]);
+        $id = $this->insert('category', ['name' => $name, 'slug' => \backend\models\Category::uniqueSlug($name), 'status' => 1, 'parent_id' => $parentId, 'is_delete' => 0]);
         return ['message' => '✓ Đã thêm danh mục "' . $name . '"', 'data' => ['id' => (string)$id, 'categories' => R::categories()]];
     }
 
@@ -812,7 +1019,7 @@ class AgrimacService
             'name' => $name, 'contact_name' => $this->str($d, 'contactName') ?: null, 'phone' => $this->str($d, 'contact', 30),
             'province_id' => $provinceId, 'address' => $this->str($d, 'address', 300) ?: null, 'tax_code' => $tax ?: null,
             'level' => $level, 'credit_limit' => $limit,
-        ];
+        ] + (isset($d['showOnWeb']) ? ['show_on_web' => (string)$d['showOnWeb'] === '1' ? 1 : 0] : []);
         if ($id) {
             $this->update('dealer', $row, ['id' => $id]);
         } else {
@@ -1935,7 +2142,7 @@ class AgrimacService
         $user->setPassword($password);
         $id = $this->insert('employee', [
             'fullname' => $this->str($d, 'name', 100), 'username' => $username, 'email' => $email, 'phone' => $this->str($d, 'phone', 20) ?: null,
-            'password' => $user->password, 'auth_key' => Yii::$app->security->generateRandomString(32), 'is_active' => ($d['active'] ?? '1') === '1' ? 1 : 0,
+            'password' => $user->password, 'password_changed_at' => date('Y-m-d H:i:s'), 'auth_key' => Yii::$app->security->generateRandomString(32), 'is_active' => ($d['active'] ?? '1') === '1' ? 1 : 0,
             'is_admin' => 0, 'can_use_app' => in_array($role, ['sale', 'delivery'], true) ? 1 : 0, 'create_date' => time(),
         ]);
         $this->assignRole($id, $role);
@@ -1957,11 +2164,13 @@ class AgrimacService
         if ($id === $this->userId && (!$active || $role !== 'admin')) {
             throw new Invalid(['active' => 'Không thể tự khoá hoặc tự hạ quyền tài khoản đang đăng nhập']);
         }
-        if ((int)$e['is_admin'] === 1 && $role !== 'admin') {
-            throw new Invalid(['role' => 'Tài khoản super admin của hệ thống luôn có vai trò Admin']);
+        // Hạ quyền super admin: chỉ super admin khác làm được (người thao tác luôn còn lại nên hệ thống không mất quản trị)
+        $demote = (int)$e['is_admin'] === 1 && $role !== 'admin';
+        if ($demote && !(new Query())->from('employee')->where(['id' => $this->userId, 'is_admin' => 1, 'is_active' => 1])->exists($this->db)) {
+            throw new Invalid(['role' => 'Chỉ super admin mới hạ quyền được super admin khác']);
         }
-        $this->update('employee', ['is_active' => $active ? 1 : 0, 'can_use_app' => in_array($role, ['sale', 'delivery'], true) ? 1 : 0], ['id' => $id]);
-        if ((int)$e['is_admin'] !== 1) {
+        $this->update('employee', ['is_active' => $active ? 1 : 0, 'can_use_app' => in_array($role, ['sale', 'delivery'], true) ? 1 : 0, 'is_admin' => $demote ? 0 : (int)$e['is_admin']], ['id' => $id]);
+        if ((int)$e['is_admin'] !== 1 || $demote) {
             $this->assignRole($id, $role);
         }
         return ['message' => '✓ ' . (trim((string)$e['fullname']) ?: $e['username']) . ': ' . D::ROLES[$role]['label'] . ' · ' . ($active ? 'Đang hoạt động' : 'Đã khóa'), 'data' => ['staff' => R::staff()]];

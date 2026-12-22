@@ -99,14 +99,14 @@ $this->params['breadcrumbs']['icon_page'] = 'fa-tag';
                     [
                         'attribute' => 'date_start',
                         'value' => function ($model) {
-                            return date('H:i:s d-m-Y', strtotime($model->date_start));
+                            return $model->date_start ? date('d-m-Y', strtotime($model->date_start)) : 'Không giới hạn';
                         },
                         'contentOptions' => array('style' => 'width:150px')
                     ],
                     [
                         'attribute' => 'date_end',
                         'value' => function ($model) {
-                            return date('H:i:s d-m-Y', strtotime($model->date_end));
+                            return $model->date_end ? date('d-m-Y', strtotime($model->date_end)) : 'Không giới hạn';
                         },
                         'contentOptions' => array('style' => 'width:150px')
                     ],

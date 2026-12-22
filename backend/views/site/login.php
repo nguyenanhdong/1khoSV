@@ -18,5 +18,9 @@ $field = ['template' => "{label}\n{input}\n{error}", 'options' => ['class' => 'a
     ->textInput(['class' => 'am-input am-input-lg', 'required' => true, 'placeholder' => 'Tên đăng nhập', 'autocomplete' => 'username', 'autofocus' => true]) ?>
 <?= $form->field($model, 'password', $field)->label('Mật khẩu')
     ->passwordInput(['class' => 'am-input am-input-lg', 'required' => true, 'placeholder' => 'Mật khẩu', 'autocomplete' => 'current-password']) ?>
+<div class="am-field" style="margin-bottom:14px">
+    <label for="login-code">Mã xác thực 6 số <span style="font-weight:400;color:#9ca3af">(nếu tài khoản đã bật)</span></label>
+    <input id="login-code" name="code" class="am-input am-input-lg" inputmode="numeric" maxlength="7" autocomplete="one-time-code">
+</div>
 <?= Html::submitButton('Đăng nhập', ['class' => 'am-btn am-dark-gradient', 'style' => 'width:100%;padding:13px;font-size:15px;margin-top:6px', 'name' => 'login-button']) ?>
 <?php ActiveForm::end(); ?>

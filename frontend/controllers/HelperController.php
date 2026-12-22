@@ -19,6 +19,11 @@ class HelperController extends Controller
         }
         return number_format($price, 0, ',', '.');
     }
+    /** Giá hiện trên thẻ / trang sản phẩm: 0 = sản phẩm cần báo giá riêng */
+    public static function priceText($price)
+    {
+        return (int)$price > 0 ? self::formatPrice($price) : 'Liên hệ';
+    }
     public static function getCurrentUrl() {
         $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || $_SERVER['SERVER_PORT'] == 443) ? "https://" : "http://";
         $host = $_SERVER['HTTP_HOST'];

@@ -72,10 +72,12 @@ class UserViewProduct extends \yii\db\ActiveRecord
         $data   = [];
 
         $domain = Yii::$app->params['urlDomain'];
+        $stats = Product::publicStats(array_column($result, 'id'));
         foreach($result as $item){
+            $stat = $stats[(int)$item['id']];
             $price = $item['price_discount'] ? $item['price_discount'] : $item['price'];
             $price_old = $item['price'];
-            $percent_discount = $item['price_discount'] && $item['price_discount'] < $price_old ? round((($item['price'] - $item['price_discount'])/$item['price'])*100) : 0;
+            $percent_discount = $stat['on_sale'] && $item['price_discount'] && $item['price_discount'] < $price_old ? round((($item['price'] - $item['price_discount'])/$item['price'])*100) : 0;
             $imageShow = "";
             if( $item['image'] != "" ){
                 $image =  explode(';', $item['image']);
@@ -89,9 +91,9 @@ class UserViewProduct extends \yii\db\ActiveRecord
                 'price_old' => $price_old,
                 'percent_discount' => $percent_discount,
                 'image'=> $imageShow,
-                'star' => $item['star'],
-                'total_rate' => $item['total_rate'],
-                'quantity_sold' => $item['quantity_sold'],
+                'star' => $stat['star'],
+                'total_rate' => $stat['total_rate'],
+                'quantity_sold' => $stat['quantity_sold'],
                 'is_favourites' => UserFavouriteProduct::checkStatusUserFavourites($user_id, $item['id'])
             ];
 

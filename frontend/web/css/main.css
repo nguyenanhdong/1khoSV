@@ -587,7 +587,7 @@ section h2 {
 }
 
 .sale_index {
-  background-image: url(/images/page/bg-sale.png);
+  background-image: url(/images/page/bg-sale.webp);
   background-repeat: no-repeat;
   padding: 26px 20px 40px 20px;
   border-radius: 10px;
@@ -1813,8 +1813,8 @@ section h2 {
   width: 17px;
   height: 17px;
   display: flex;
-  content: "\f00c";
-  font-size: 10px;
+  content: "✓";
+  font-size: 12px;
   font-weight: bold;
   position: absolute;
   align-items: center;
@@ -1960,7 +1960,7 @@ input:checked[type=checkbox] {
   padding: 30px;
 }
 .point_right .point_top .point_bg {
-  background-image: url(/images/page/banner-point.png);
+  background-image: url(/images/page/banner-point.webp);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   width: 375px;
@@ -2939,7 +2939,7 @@ input:checked[type=checkbox] {
     color: #fff;
   }
   .voucher .voucher_sidebar .shop_info_bar {
-    background-image: url(/images/page/bg-profile.png);
+    background-image: url(/images/page/bg-profile.webp);
     width: calc(100% + 40px);
     margin-left: -20px;
     padding: 17px 15px 35px;

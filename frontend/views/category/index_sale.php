@@ -20,7 +20,8 @@ use yii\widgets\Breadcrumbs;
     ?>
 
     <section class="sale_index bg_sale d-inline-block">
-        <h2>Săn sale cùng 1KHO</h2>
+        <h1>Săn sale cùng 1KHO</h1>
+        <?php if (empty($productSale)): ?><p class="search_empty w-100">Hiện chưa có chương trình giảm giá nào.</p><?php endif; ?>
         <div class="sale_list sale_list_grid">
             <?php
             if (!empty($productSale)) {
@@ -30,13 +31,13 @@ use yii\widgets\Breadcrumbs;
                         <a href="<?= Url::to(['/product/detail', 'id' => $row['id']]) ?>">
                             <span class="num_sale">-<?= $row['percent_discount'] ?>%</span>
                             <div class="flex-center flex-column">
-                                <img class="sale_prod_avatar" src="<?= $row['image'] ?>" alt="Product sale">
+                                <img class="sale_prod_avatar" src="<?= $row['image'] ?>" alt="<?= \yii\helpers\Html::encode($row['name']) ?>">
                                 <p class="title_prod line_2" title="<?= $row['name'] ?>"><?= $row['name'] ?></p>
                             </div>
                             <div class="sale_text">
                                 <div>
-                                    <p><?= HelperController::formatPrice($row['price']) ?></p>
-                                    <span><?= HelperController::formatPrice($row['price_old']) ?></span>
+                                    <p><?= HelperController::priceText($row['price']) ?></p>
+                                    <span><?= $row['price_old'] ? HelperController::formatPrice($row['price_old']) : '' ?></span>
                                 </div>
                                 <p>Kết thúc sau <strong><?= $row['date_sale_remain'] ?> ngày</strong></p>
                                 <p>Chỉ còn <strong><?= $row['quantity_in_stock'] ?> sản phẩm</strong></p>

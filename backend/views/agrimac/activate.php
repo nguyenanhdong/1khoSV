@@ -71,6 +71,14 @@ $cls = function ($name) use ($errors) {
                     </label>
                     <?= $err('agree') ?>
                 </div>
+                <div class="<?= $cls('consent') ?>" style="margin-bottom:16px">
+                    <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:12px;color:#374151;cursor:pointer">
+                        <input type="checkbox" name="Activate[consent]" value="1" <?= $form['consent'] === '1' ? 'checked' : '' ?> style="margin-top:2px;width:16px;height:16px">
+                        <span>Tôi đồng ý cho 1Kho xử lý họ tên, số điện thoại, địa chỉ để bảo hành máy theo
+                        <a href="<?= Html::encode(rtrim(Yii::$app->params['frontendUrl'], '/')) ?>/chinh-sach-bao-mat" target="_blank" rel="noopener">Chính sách bảo mật</a>.</span>
+                    </label>
+                    <?= $err('consent') ?>
+                </div>
                 <button type="submit" class="am-btn am-dark-gradient" style="width:100%;padding:13px;font-size:15px">🛡 Kích hoạt bảo hành</button>
             <?= Html::endForm() ?>
         </div>

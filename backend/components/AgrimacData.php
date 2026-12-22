@@ -23,6 +23,9 @@ class AgrimacData
         'accounting' => ['icon' => '🧾', 'label' => 'Kế toán & HH'],
         'reports'    => ['icon' => '📈', 'label' => 'Báo cáo quản trị'],
         'users'      => ['icon' => '👥', 'label' => 'Tài khoản & Phân quyền'],
+        'audit'      => ['icon' => '📜', 'label' => 'Nhật ký thao tác'],
+        'reviews'    => ['icon' => '⭐', 'label' => 'Duyệt đánh giá'],
+        'redirects'  => ['icon' => '↪', 'label' => 'Chuyển hướng & 404'],
     ];
 
     /** Quản trị website / sàn 1kho (controller cũ): chỉ CEO thấy, gom trong nhóm "Quản trị website" của sidebar. */
@@ -31,6 +34,7 @@ class AgrimacData
         'category' => ['icon' => '🗂', 'label' => 'Chuyên mục sàn', 'url' => '/category/index'],
         'voucher'  => ['icon' => '🎟', 'label' => 'Voucher', 'url' => '/voucher/index'],
         'notify'   => ['icon' => '🔔', 'label' => 'Thông báo', 'url' => '/notify/index'],
+        'article'  => ['icon' => '📰', 'label' => 'Bài hướng dẫn', 'url' => '/article/index'],
         'site-content' => ['icon' => '📝', 'label' => 'Nội dung & liên hệ', 'url' => '/site-content/index'],
     ];
 
@@ -200,6 +204,24 @@ class AgrimacData
         'warehouse' => 'Việc của kho', 'crm' => 'CRM', 'orders' => 'Đơn hàng', 'assembly' => 'Lắp ráp', 'products' => 'Sản phẩm', 'inventory' => 'Kho',
         'dealers' => 'Đại lý', 'warranty' => 'Bảo hành', 'suppliers' => 'NCC', 'carriers' => 'Nhà xe',
         'accounting' => 'Kế toán', 'reports' => 'Báo cáo', 'users' => 'Tài khoản',
+    ];
+
+    /** Trạng thái đăng web. Kinh doanh soạn và gửi duyệt; CEO đăng, hẹn giờ. */
+    const PUBLISH_STATES = ['draft' => 'Nháp', 'pending' => 'Chờ duyệt', 'scheduled' => 'Hẹn giờ đăng', 'published' => 'Đã đăng', 'hidden' => 'Ẩn'];
+
+    /** Loại sản phẩm + thông số gợi ý (tên | đơn vị). Danh sách tạm, chờ chủ sở hữu chốt. */
+    const PRODUCT_TYPES = [
+        'machine' => ['label' => 'Máy nguyên chiếc', 'specs' => ['Công suất|HP', 'Số cầu', 'Loại hộp số', 'Động cơ', 'Xuất xứ', 'Trọng lượng|kg', 'Thời hạn bảo hành|tháng']],
+        'part'    => ['label' => 'Phụ tùng', 'specs' => ['Mã gốc', 'Vật liệu', 'Kích thước|mm']],
+        'oil'     => ['label' => 'Dầu mỡ và phụ kiện', 'specs' => ['Chuẩn chất lượng', 'Dung tích|lít']],
+    ];
+
+    /** Đơn nằm quá số ngày này ở một bước thì nhắc người phụ trách (chủ sở hữu chưa chốt, đang theo báo cáo). */
+    const STUCK_DAYS = 3;
+    /** Bước đơn → vai trò phụ trách */
+    const STATUS_OWNER = [
+        'pending' => ['sale'], 'confirmed' => ['delivery'], 'exported' => ['delivery', 'assembly'], 'shipping' => ['delivery'],
+        'received' => ['assembly'], 'assembling' => ['assembly'], 'assembled' => ['delivery'],
     ];
 
     const SOURCE_TYPES = [

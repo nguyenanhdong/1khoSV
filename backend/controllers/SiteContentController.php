@@ -15,6 +15,7 @@ class SiteContentController extends Controller
 {
     /** key => [nhãn, loại] (html / contact / bank / lines) */
     const ITEMS = [
+        'HOME_SEO'          => ['SEO trang chủ', 'seo'],
         'CONTACT'           => ['Thông tin liên hệ', 'contact'],
         'BANK_PAYMENT'      => ['Tài khoản nhận chuyển khoản', 'bank'],
         'LIST_REASON_REFUN' => ['Lý do trả hàng / hoàn tiền', 'lines'],
@@ -37,8 +38,8 @@ class SiteContentController extends Controller
     ];
 
     const CONTACT_FIELDS = [
-        'name' => 'Tên công ty', 'address' => 'Địa chỉ', 'phone' => 'Hotline', 'email' => 'Email',
-        'facebook' => 'Facebook', 'zalo' => 'Zalo', 'shopee' => 'Shopee',
+        'name' => 'Tên pháp nhân', 'tax_code' => 'Mã số thuế', 'address' => 'Địa chỉ', 'working_hours' => 'Giờ làm việc', 'phone' => 'Hotline', 'email' => 'Email',
+        'facebook' => 'Link Facebook', 'zalo' => 'Zalo (số hoặc link)', 'shopee' => 'Link Shopee', 'bct_url' => 'Link xác nhận của Bộ Công Thương (online.gov.vn)',
         'app_android' => 'Link tải app Android', 'app_ios' => 'Link tải app iOS',
     ];
     const BANK_FIELDS = ['ten_bank' => 'Ngân hàng', 'stk' => 'Số tài khoản', 'ten_tk' => 'Chủ tài khoản'];
@@ -57,15 +58,17 @@ class SiteContentController extends Controller
         [$label, $kind] = self::ITEMS[$key];
         $model = Config::findOne(['key' => $key]);
         if (!$model) {
-            $model = new Config(['key' => $key, 'name' => $label, 'type' => $kind === 'html' ? Config::TYPE_HTML : Config::TYPE_JSON, 'value' => '']);
+            $model = new Config(['key' => $key, 'name' => $label, 'type' => in_array($kind, ['html', 'seo'], true) ? Config::TYPE_HTML : Config::TYPE_JSON, 'value' => '']);
             $model->description = $label;
         }
-        $current = $kind === 'html' ? (string)$model->value : (json_decode((string)$model->value, true) ?: []);
+        $current = in_array($kind, ['html', 'seo'], true) ? (string)$model->value : (json_decode((string)$model->value, true) ?: []);
         $errors = [];
 
         if (Yii::$app->request->isPost) {
             $post = Yii::$app->request->post('v', []);
-            if ($kind === 'html') {
+            if (in_array($kind, ['html', 'seo'], true)) {
+                $model->meta_title = mb_substr(trim((string)($post['meta_title'] ?? '')), 0, 120) ?: null;
+                $model->meta_description = mb_substr(trim((string)($post['meta_description'] ?? '')), 0, 320) ?: null;
                 $value = trim((string)($post['html'] ?? ''));
                 if (mb_strlen($value) > 60000) {
                     $errors['html'] = 'Nội dung quá dài (tối đa 60.000 ký tự)';
@@ -88,7 +91,10 @@ class SiteContentController extends Controller
                 if ($kind === 'contact' && $data['phone'] !== '' && !preg_match('/^[0-9 .+()-]{8,20}$/', $data['phone'])) {
                     $errors['phone'] = 'Số điện thoại không hợp lệ';
                 }
-                foreach (['app_android', 'app_ios'] as $f) {
+                if ($kind === 'contact' && $data['tax_code'] !== '' && !preg_match('/^\d{10}(-\d{3})?$/', $data['tax_code'])) {
+                    $errors['tax_code'] = 'Mã số thuế gồm 10 số, hoặc 10 số-3 số với chi nhánh';
+                }
+                foreach (['app_android', 'app_ios', 'bct_url', 'facebook', 'shopee'] as $f) {
                     if (!empty($data[$f]) && !preg_match('#^https?://#i', $data[$f])) {
                         $errors[$f] = 'Link phải bắt đầu bằng http:// hoặc https://';
                     }
@@ -102,7 +108,7 @@ class SiteContentController extends Controller
                 Yii::$app->session->setFlash('success', 'Đã lưu "' . $label . '"');
                 return $this->redirect(['index']);
             }
-            if ($kind === 'html') {
+            if (in_array($kind, ['html', 'seo'], true)) {
                 $current = $value;
             } elseif ($kind === 'lines') {
                 $current = $lines;
@@ -110,7 +116,7 @@ class SiteContentController extends Controller
         }
 
         return $this->render('update', [
-            'key' => $key, 'label' => $label, 'kind' => $kind, 'current' => $current, 'errors' => $errors,
+            'model' => $model, 'key' => $key, 'label' => $label, 'kind' => $kind, 'current' => $current, 'errors' => $errors,
         ]);
     }
 }

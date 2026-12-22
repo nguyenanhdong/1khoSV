@@ -249,7 +249,7 @@ $(document).on('click','.sort_product_wap', function(){
 });
 
 //find product page category
-var page_product_cat = 0;
+var page_product_cat = parseInt($('.see_more_product_cat').attr('data-page'), 10) || 0;
 var checkSendAjaxProduct = true;
 $(document).on('click','.see_more_product_cat', function(){
   page_product_cat ++;
@@ -264,7 +264,9 @@ $(document).on('click','.see_more_product_cat', function(){
   }
 });
 
-$(document).on('click','.tab_cat_child', function(){
+$(document).on('click','.tab_cat_child', function(e){
+  if (e.metaKey || e.ctrlKey) return;
+  e.preventDefault();
   page_product_cat = 0;
   let _this = $(this);
   $('.tab_cat_child').removeClass('active');
@@ -304,6 +306,7 @@ function getProductCategory(sort = null, page = null, cate_parent_id = null, cat
       else
         $('.product_list').html(res['data']);
       $('.see_more_product').toggle(!!res['checkLoadMore']);
+      $('.category_pages').remove(); // phân trang chỉ đúng với danh sách ban đầu
       if(typeof res['total'] !== 'undefined')
         $('#category_total').text(Number(res['total']).toLocaleString('vi-VN') + ' sản phẩm');
     },
@@ -620,7 +623,6 @@ $(document).on('click', '.option_product', function () {
           type: 'POST',
           data: {productId: productId, arrOptionId:arrOptionId},
           success: function (res) {
-            console.log(res.classification_id);
             if (res.price) 
               $('.price_product').text(res.price);
             if(res.classification_id)
@@ -653,6 +655,7 @@ $(document).on('click', '#add_cart, #buy_now', function () {
     data: {productId: productId, classificationId:classificationId, productQty:productQty},
     success: function (res) {
       if (res == 1) {
+        if (window.trackEvent && window.PRODUCT_EVENT) window.trackEvent('add_to_cart', window.PRODUCT_EVENT);
         if(typeBtn == 'buynow'){
           window.location.href = '/cart/index';
         }
@@ -816,6 +819,7 @@ $(document).on('click', '#submit_order', function(){
     voucher_id = 0;
   }
 
+  if (window.trackEvent) window.trackEvent('begin_checkout', {currency: 'VND', items: arr_product_id.map(function (id) { return {item_id: String(id)}; })});
   $btn.prop('disabled', true).append(' <i class="spinner-border spinner-border-sm"></i>');
   $.ajax({
       url: '/cart/order',

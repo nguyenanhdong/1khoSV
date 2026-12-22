@@ -76,6 +76,10 @@ class CartController extends Controller
             $deliveryAddress->is_save_primary_address = 1;
         }
         if ($deliveryAddress->load(Yii::$app->request->post())) {
+            // Kiểm tra từng ô khi nhập (ActiveForm gửi kèm tham số ajax) thì chưa cần đồng ý
+            if (Yii::$app->request->post('consent') !== '1' && !Yii::$app->request->post('ajax')) {
+                return $this->asJson(['success' => false, 'errors' => ['consent' => ['Vui lòng đồng ý xử lý dữ liệu cá nhân']]]);
+            }
             if($deliveryAddress->validate()){
                 $deliveryAddress->save(false);
                 return $this->asJson(['success' => true]);
@@ -123,7 +127,7 @@ class CartController extends Controller
         $productQty = Yii::$app->request->post('productQty', 1);
         $productId = (int)$productId;
         $productQty = max(1, (int)$productQty);
-        $product = $productId ? Product::find()->where(['id' => $productId, 'status' => Product::STATUS_ACTIVE])->one() : null;
+        $product = $productId ? Product::find()->where(['id' => $productId, 'status' => Product::STATUS_ACTIVE, 'price_contact' => 0])->one() : null;
         if (!$product) {
             return 0;
         }

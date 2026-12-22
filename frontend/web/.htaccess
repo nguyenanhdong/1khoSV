@@ -14,3 +14,21 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+<IfModule mod_headers.c>
+    # Header bảo mật cho file tĩnh; trang PHP do common/components/SecurityHeaders gửi
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Cache file tĩnh: ảnh, font, video 30 ngày; css/js 7 ngày (link có ?v=)
+<IfModule mod_headers.c>
+    <FilesMatch "\.(?i:jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+    <FilesMatch "\.(?i:css|js)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+</IfModule>

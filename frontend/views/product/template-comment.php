@@ -7,11 +7,11 @@
                     <img class="comment_avatar" src="<?= !empty($row['avatar']) ? $row['avatar'] : '/images/icon/user-icon.svg' ?>" alt="">
                     <div class="comment_group_right">
                         <div class="user_name flex-item-center">
-                            <p><?= $row['fullname'] ?></p>
+                            <p><?= \yii\helpers\Html::encode($row['fullname']) ?></p>
                             <span>•</span>
                             <span><?= $row['date_review'] ?></span>
                         </div>
-                        <p><?= $row['content'] ?></p>
+                        <p><?= \yii\helpers\Html::encode($row['content']) ?></p>
                         <?php if(!empty($row['video_image'])){  ?>
                             <div class="video_image_comment slider-comment-nav">
                                 <?php 
@@ -52,7 +52,7 @@
             <?php } ?>
         </div>
         <div class="more_comment">
-            <button product-id="<?= $_GET['id'] ?>" class="see_more_comment">Xem thêm</button>
+            <button product-id="<?= (int)$product['product_info']['id'] ?>" class="see_more_comment">Xem thêm</button>
         </div>
     </section>
 <?php } ?>

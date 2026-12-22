@@ -53,7 +53,7 @@
                 { name: 'password', label: 'Mật khẩu', type: 'password', required: true, hint: 'Tối thiểu 8 ký tự, có chữ và số' },
                 { name: 'password2', label: 'Xác nhận mật khẩu', type: 'password', required: true }
             ],
-            values: { active: '1' },
+            values: { active: '1', role: 'assembly' }, // mặc định vai trò ít quyền nhất
             onChange: function (api, name) {
                 if (name === 'role' || name === null) api.hint('role', roleHint(api.get('role')));
                 if (name === 'email' && !api.get('username')) {
@@ -86,12 +86,12 @@
             submitLabel: '💾 Lưu phân quyền',
             fields: [
                 { name: 'role', label: 'Vai trò', type: 'select', required: true, full: true,
-                  options: u.superAdmin ? [['admin', '👑 Admin / CEO (super admin hệ thống)']] : roleOptions() },
+                  options: roleOptions() },
                 { name: 'active', label: 'Trạng thái tài khoản', type: 'select', required: true, full: true, options: [['1', 'Đang hoạt động'], ['0', 'Khóa (không đăng nhập được)']] }
             ],
             values: { role: u.role, active: u.active ? '1' : '0' },
             onChange: function (api) {
-                api.hint('role', u.superAdmin ? 'Tài khoản super admin của hệ thống luôn có toàn quyền; chỉ đổi được trạng thái' : roleHint(api.get('role')));
+                api.hint('role', (u.superAdmin && api.get('role') !== 'admin' ? '⚠ Hạ quyền: tài khoản sẽ mất quyền super admin. ' : '') + roleHint(api.get('role')));
                 api.preview(api.get('active') === '0'
                     ? '<div style="font-size:11px;color:#ef4444">⚠ Tài khoản bị khóa sẽ đăng xuất khỏi CMS và App ngay.</div>' : '');
             },

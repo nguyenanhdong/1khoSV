@@ -8,7 +8,10 @@ use backend\models\Product;
 use backend\models\ProductReview;
 use backend\models\UserFavouriteProduct;
 use backend\models\UserViewProduct;
+use frontend\components\Seo;
+use frontend\components\SlugUrlRule;
 use Yii;
+use yii\helpers\Html;
 use yii\helpers\Url;
 use yii\web\Controller;
 
@@ -38,7 +41,7 @@ class ProductController extends Controller
                 'id'       => (int)$row['id'],
                 'name'     => $row['name'],
                 'image'    => $row['image'],
-                'price'    => HelperController::formatPrice($row['price']),
+                'price'    => HelperController::priceText($row['price']),
                 'priceOld' => $row['percent_discount'] > 0 ? HelperController::formatPrice($row['price_old']) : null,
                 'url'      => Url::to(['/product/detail', 'id' => $row['id']]),
             ];
@@ -50,6 +53,12 @@ class ProductController extends Controller
     public function actionSearch($q = '')
     {
         $q = self::keyword($q);
+        Seo::set($this->view, [
+            'title'       => $q !== '' ? 'Tìm kiếm: ' . $q . ' | 1Kho' : 'Tất cả sản phẩm máy nông nghiệp, phụ tùng | 1Kho',
+            'description' => 'Danh sách máy cày, máy nông nghiệp, động cơ, phụ tùng, vòng bi và dầu mỡ đang bán tại 1Kho, kèm hình ảnh, giá bán và thông tin từng sản phẩm.',
+            'canonical'   => ['/product/search'],
+            'noindex'     => $q !== '' || isset($_GET['sort']) || isset($_GET['page']),
+        ]);
         return $this->render('search', [
             'q'        => $q,
             'total'    => Product::countSearchProducts($q),
@@ -87,6 +96,9 @@ class ProductController extends Controller
     }
 
     public function actionDetail($id){
+        if ($target = SlugUrlRule::redirectTarget(['/product/detail', 'id' => (int)$id])) {
+            return $this->redirect($target, 301);
+        }
         $userId = Yii::$app->user->isGuest ? 0 : (int)Yii::$app->user->id;
         $product = Product::getProductDetail((int)$id, $userId);
         if (!$product) {
@@ -107,12 +119,79 @@ class ProductController extends Controller
                 $categories[] = ['name' => $cat->name, 'url' => ['/category/index', 'cate_parent_id' => $cat->id]];
             }
         }
-        $this->view->title = $product['product_info']['name'] . ' - 1Kho';
-        $this->view->registerMetaTag(['property' => 'og:image', 'content' => $product['product_info']['images'][0] ?? '']);
+        if ((string)$model->related_codes !== '') {
+            $related = Product::listBy(['code' => explode(',', $model->related_codes)], 8);
+            $product['product_suggest'] = $related ?: $product['product_suggest'];
+        }
+        Seo::product($this->view, $model, $product['product_info'], $categories);
+        $modelSlug = Product::makeSlug($model->model);
         return $this->render('detail-product',[
+            'specs'      => Product::pairs($model->spec_table) ?: [],
+            'faq'        => Product::pairs($model->faq) ?: [],
+            'imageAlts'  => array_merge([$model->image_alt ?: $model->name], preg_split('/\R/u', (string)$model->image_alts)),
+            'inStock'    => (int)$model->quantity_in_stock > 0,
+            'videos'     => Product::pairs($model->videos) ?: [],
+            'documents'  => Product::pairs($model->documents) ?: [],
+            'compat'     => (new \yii\db\Query())->select(['model', 'model_slug'])->from('product_compat')->where(['product_id' => $model->id])->orderBy('model')->all(),
+            'partsSlug'  => $modelSlug !== '' && isset(Product::compatModels()[$modelSlug]) ? $modelSlug : '',
             'product'    => $product,
             'categories' => $categories,
         ]);
+    }
+
+    /** /phu-tung-cho/{model}: phụ tùng dùng cho một model máy */
+    public function actionParts($model, $page = 1)
+    {
+        $name = Product::compatModels()[$model] ?? null;
+        if ($name === null) {
+            throw new \yii\web\NotFoundHttpException('Chưa có phụ tùng cho model này');
+        }
+        $where = ['id' => (new \yii\db\Query())->select('product_id')->from('product_compat')->where(['model_slug' => $model])];
+        return $this->listing($where, 'Phụ tùng cho ' . $name, 'Phụ tùng, dầu mỡ dùng cho model ' . $name . ' đang bán tại 1Kho.', ['/product/parts', 'model' => $model], $page, $model);
+    }
+
+    /** /thuong-hieu/{alias}: sản phẩm theo hãng */
+    public function actionBrand($brand, $page = 1)
+    {
+        $names = array_filter(Product::find()->select('brand')->distinct()->where(['status' => 1, 'is_delete' => 0])->andWhere(['not', ['brand' => null]])->column(), function ($b) use ($brand) {
+            return Product::makeSlug($b) === $brand;
+        });
+        if (!$names) {
+            throw new \yii\web\NotFoundHttpException('Chưa có sản phẩm của thương hiệu này');
+        }
+        $name = reset($names);
+        return $this->listing(['brand' => array_values($names)], 'Sản phẩm ' . $name, 'Sản phẩm thương hiệu ' . $name . ' đang bán tại 1Kho.', ['/product/brand', 'brand' => $brand], $page, $brand);
+    }
+
+    private function listing(array $where, $heading, $intro, array $route, $page, $slug)
+    {
+        $page = max(1, (int)$page);
+        $pages = max(1, (int)ceil(Product::find()->where(['status' => 1, 'is_delete' => 0])->andWhere($where)->count() / self::SEARCH_PAGE_SIZE));
+        if ($page > $pages) {
+            throw new \yii\web\NotFoundHttpException('Trang không tồn tại');
+        }
+        Seo::set($this->view, ['title' => Seo::title($heading, $page), 'description' => $intro . ' Xem hình ảnh, giá bán và liên hệ để được tư vấn.', 'canonical' => $route + ($page > 1 ? ['page' => $page] : [])]);
+        Seo::breadcrumbs($this->view, ['Trang chủ' => ['/site/index'], $heading => $route]);
+        return $this->render('listing', ['heading' => $heading, 'intro' => $intro, 'route' => $route, 'slug' => $slug, 'page' => $page, 'pages' => $pages,
+            'products' => Product::listBy($where, self::SEARCH_PAGE_SIZE, ($page - 1) * self::SEARCH_PAGE_SIZE)]);
+    }
+
+    /** /so-sanh?ids=1,2,3 */
+    public function actionCompare($ids = '')
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$ids))))), 0, 3);
+        $items = \yii\helpers\ArrayHelper::index($ids ? Product::listBy(['id' => $ids], 3) : [], 'id');
+        $rows = $keys = [];
+        foreach ($ids as $id) {
+            if (isset($items[$id])) {
+                $model = Product::findOne($id);
+                $specs = array_column(Product::pairs($model->spec_table) ?: [], 1, 0);
+                $keys += $specs;
+                $rows[] = ['model' => $model, 'item' => $items[$id], 'specs' => $specs];
+            }
+        }
+        Seo::set($this->view, ['title' => 'So sánh sản phẩm | 1Kho', 'description' => 'So sánh giá và thông số kỹ thuật các máy nông nghiệp tại 1Kho.', 'canonical' => ['/product/compare'], 'noindex' => true]);
+        return $this->render('compare', ['rows' => $rows, 'keys' => array_map('strval', array_keys($keys))]);
     }
 
     /** Thả tim / bỏ thích sản phẩm (ajax) */
@@ -149,7 +228,7 @@ class ProductController extends Controller
         $data['price'] = '';
         if(!empty($productId)){
             $product = Product::getProductDetail($productId);
-            $data['price'] = HelperController::formatPrice($product['product_info']['price']);
+            $data['price'] = HelperController::priceText($product['product_info']['price']);
             $classificationData = $product['product_info']['classification_data'];
             if(!empty($classificationData)){
                 foreach ($classificationData as $row) {
@@ -199,8 +278,8 @@ class ProductController extends Controller
                                         <div class="text_desc d-flex flex-column">
                                             <p>'. $row['product_name'] .'</p>
                                             <div class="flex-item-center">
-                                                <strong>'. HelperController::formatPrice($row['price']) .'</strong>
-                                                <span>-'. $row['percent_discount'] .'%</span>
+                                                <strong>'. HelperController::priceText($row['price']) .'</strong>
+                                                '. ($row['percent_discount'] > 0 ? '<span>-' . (int)$row['percent_discount'] . '%</span>' : '') .'
                                             </div>
                                             <div class="flex-item-center justify-content-between">
                                                 <p>Số lượng '. $row['quantity'] .'</p>
@@ -236,8 +315,8 @@ class ProductController extends Controller
                                                 <div class="product_review_detail">
                                                     <p>'. $row['product_name'] .'</p>
                                                     <div class="flex-item-center text_desc">
-                                                        <strong>'. HelperController::formatPrice($row['price']) .'</strong>
-                                                        <span>-'. $row['percent_discount'] .'%</span>
+                                                        <strong>'. HelperController::priceText($row['price']) .'</strong>
+                                                        '. ($row['percent_discount'] > 0 ? '<span>-' . (int)$row['percent_discount'] . '%</span>' : '') .'
                                                     </div>
                                                     <p>Số lượng '. $row['quantity'] .'</p>
                                                 </div>
@@ -321,11 +400,11 @@ class ProductController extends Controller
                                     <img class="comment_avatar" src="'. $avatar .'" alt="">
                                     <div class="comment_group_right">
                                         <div class="user_name flex-item-center">
-                                            <p>'. $row['fullname'] .'</p>
+                                            <p>'. Html::encode($row['fullname']) .'</p>
                                             <span>•</span>
                                             <span>'. $row['date_review'] .'</span>
                                         </div>
-                                        <p>'. $row['content'] .'</p>
+                                        <p>'. Html::encode($row['content']) .'</p>
                                         <div class="video_image_comment slider-comment-nav">
                                             '. $elementNav .'
                                         </div>
@@ -375,11 +454,11 @@ class ProductController extends Controller
                                         <div class="text_desc d-flex flex-column">
                                             <p>'. $row['name'] .'</p>
                                             <div class="flex-item-center">
-                                                <strong>'. HelperController::formatPrice($row['price']) .'</strong>
-                                                <span>-'. $row['percent_discount'] .'%</span>
+                                                <strong>'. HelperController::priceText($row['price']) .'</strong>
+                                                '. ($row['percent_discount'] > 0 ? '<span>-' . (int)$row['percent_discount'] . '%</span>' : '') .'
                                             </div>
                                             <div class="flex-item-center justify-content-between">
-                                                <p>Số lượng '. $row['quantity_sold'] .'</p>
+                                                '. ($row['quantity_sold'] > 0 ? '<p>Đã bán ' . (int)$row['quantity_sold'] . '</p>' : '') .'
                                                 <div class="rating_product flex-item-center">
                                                     '. $rating .'
                                                 </div>
@@ -435,11 +514,11 @@ class ProductController extends Controller
                                         <div class="text_desc d-flex flex-column">
                                             <p>'. $row['name'] .'</p>
                                             <div class="flex-item-center">
-                                                <strong>'. HelperController::formatPrice($row['price']) .'</strong>
-                                                <span>-'. $row['percent_discount'] .'%</span>
+                                                <strong>'. HelperController::priceText($row['price']) .'</strong>
+                                                '. ($row['percent_discount'] > 0 ? '<span>-' . (int)$row['percent_discount'] . '%</span>' : '') .'
                                             </div>
                                             <div class="flex-item-center justify-content-between">
-                                                <p>Số lượng '. $row['quantity_sold'] .'</p>
+                                                '. ($row['quantity_sold'] > 0 ? '<p>Đã bán ' . (int)$row['quantity_sold'] . '</p>' : '') .'
                                                 <div class="rating_product flex-item-center">
                                                     '. $rating .'
                                                 </div>
@@ -505,11 +584,11 @@ class ProductController extends Controller
                                 <img class="comment_avatar" src="'. $avatar .'" alt="">
                                 <div class="comment_group_right">
                                     <div class="user_name flex-item-center">
-                                        <p>'. $row['fullname'] .'</p>
+                                        <p>'. Html::encode($row['fullname']) .'</p>
                                         <span>•</span>
                                         <span>'. $row['date_review'] .'</span>
                                     </div>
-                                    <p>'. $row['content'] .'</p>
+                                    <p>'. Html::encode($row['content']) .'</p>
                                     <div class="video_image_comment slider-comment-nav">
                                         '. $elementNav .'
                                     </div>

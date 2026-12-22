@@ -11,14 +11,7 @@ class AppAsset extends AssetBundle
 {
     public $basePath = '@webroot';
     public $baseUrl = '@web';
-    public $css = [
-        'css/sweetalert.css',
-        'css/slick-theme.css',
-        'css/slick.css',
-        'js/toastr/toastr.min.css',
-        'css/site.css',
-        'https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css',
-    ];
+    public $css = []; // CSS nằm trong /css/app.min.css (layouts/main.php)
     public $js = [
         // '/js/jquery.min.js',
         // '/js/bootstrap.min.js',

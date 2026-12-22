@@ -138,9 +138,10 @@
                 { name: 'province', label: 'Tỉnh / Thành phố', type: 'select', required: true, placeholder: '— Chọn tỉnh —', options: provinces.map(function (p) { return [p, p]; }) },
                 { name: 'taxCode', label: 'Mã số thuế', placeholder: 'Dùng khi xuất hoá đơn' },
                 { name: 'address', label: 'Địa chỉ', full: true, placeholder: 'Số nhà, đường, xã/phường, huyện' },
+                { name: 'showOnWeb', label: 'Hiện trên trang Tìm đại lý của web', type: 'select', full: true, options: [['0', 'Không'], ['1', 'Có, đại lý đã đồng ý công khai tên, địa chỉ, số điện thoại']] },
                 { name: 'limit', label: 'Hạn mức công nợ (đ)', type: 'money', min: 0, required: true, hint: 'Duyệt đơn vượt mức này sẽ bị cảnh báo' }
             ],
-            values: d ? $.extend({ code: d.id }, d) : { code: AM.nextCode(dealers, 'DL', 3), level: 'Đồng', limit: 500000000 },
+            values: d ? $.extend({ code: d.id }, d, { showOnWeb: String(d.showOnWeb || 0) }) : { code: AM.nextCode(dealers, 'DL', 3), level: 'Đồng', limit: 500000000, showOnWeb: '0' },
             onChange: function (api) {
                 var limit = +api.get('limit');
                 api.preview(d && limit > 0 && d.debt > limit

@@ -66,11 +66,11 @@ class ProductClassificationCombination extends \yii\db\ActiveRecord
             $rows = self::find()->select('A.*, B.name, B.weight, B.agent_id, B.price as price_origin')
                 ->from(self::tableName() . ' A')
                 ->leftJoin(Product::tableName() . ' B', 'A.product_id = B.id')
-                ->where(['in', 'A.id', $comboIds])->asArray()->all();
+                ->where(['in', 'A.id', $comboIds])->andWhere(['B.price_contact' => 0])->asArray()->all();
         }
         if ($productIds) {
             $products = Product::find()->select(['id', 'name', 'price', 'price_discount', 'weight', 'agent_id'])
-                ->where(['id' => $productIds, 'status' => Product::STATUS_ACTIVE])
+                ->where(['id' => $productIds, 'status' => Product::STATUS_ACTIVE, 'price_contact' => 0])
                 ->andWhere(['or', ['is_delete' => 0], ['is_delete' => null]])
                 // Sản phẩm đã có phân loại thì bắt buộc đặt theo phân loại
                 ->andWhere(['not exists', self::find()->from(self::tableName() . ' C')->where('C.product_id = product.id')])

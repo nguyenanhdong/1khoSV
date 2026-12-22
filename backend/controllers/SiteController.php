@@ -52,7 +52,7 @@ class SiteController extends Controller
              //checking for the error action name 
              //so that the layout is set for errors only
             if ( $action->id == 'error' ) {
-                die('Page not found');
+                $this->layout = 'agrimac-public';
             }
             return true;
         } 
@@ -203,11 +203,29 @@ class SiteController extends Controller
         $this->layout = 'login';
         $model = new LoginForm();
         $model->login_backend = 1;
-        if ($model->load(Yii::$app->request->post()) && $model->login()) {
+        $loaded = $model->load(Yii::$app->request->post());
+        $guard = $loaded ? new \backend\components\LoginGuard($model->username, Yii::$app->request->userIP) : null;
+        if ($loaded && $guard->locked()) {
+            $model->addError('password', 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+            $model->password = '';
+            return $this->render('login', ['model' => $model]);
+        }
+        if ($loaded && $model->validate() && !$guard->secondFactor((string)Yii::$app->request->post('code', ''))) {
+            $model->addError('password', 'Tài khoản đã bật xác thực hai lớp. Nhập đúng mã 6 số trong ứng dụng xác thực.');
+        }
+        if ($loaded && $model->hasErrors()) {
+            $guard->failed();
+            $model->password = '';
+            return $this->render('login', ['model' => $model]);
+        }
+        if ($loaded && $model->login()) {
+            $guard->passed();
             Yii::$app->db->createCommand()->update('employee', ['last_login' => date('Y-m-d H:i:s')], ['id' => Yii::$app->user->id])->execute();
             Yii::$app->user->identity->save();
-            if( isset($_GET['return']) && !empty($_GET['return']) )
-                return $this->redirect($_GET['return']);
+            // Chỉ quay lại trang trong CMS
+            $return = Yii::$app->request->get('return');
+            if (is_string($return) && preg_match('#^/(?![/\\\\])#', $return))
+                return $this->redirect($return);
             return $this->goBack();
 
         } else {

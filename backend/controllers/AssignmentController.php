@@ -129,6 +129,21 @@ class AssignmentController extends Controller
         ]);
     }
 
+    /** Chặn dữ liệu rác khi lưu tài khoản từ form cũ (trang chính là /agrimac/users). */
+    private static function accountError($model)
+    {
+        if (!preg_match('/^[A-Za-z0-9._]{3,30}$/', (string)$model->username)) {
+            return 'Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm hoặc gạch dưới (3–30 ký tự)';
+        }
+        if (!filter_var((string)$model->email, FILTER_VALIDATE_EMAIL)) {
+            return 'Email không hợp lệ';
+        }
+        if ($model->isNewRecord && !(strlen((string)$model->password) >= 8 && preg_match('/[a-zA-Z]/', $model->password) && preg_match('/\d/', $model->password))) {
+            return 'Mật khẩu tối thiểu 8 ký tự, gồm cả chữ và số';
+        }
+        return null;
+    }
+
     public function actionCreate(){
         $params = $_REQUEST;
         
@@ -157,6 +172,10 @@ class AssignmentController extends Controller
             
             foreach($params['User'] as $column=>$value){
                 $model->$column = $value;
+            }
+            if( $error = self::accountError($model) ){
+                Yii::$app->session->setFlash('error', $error);
+                return $this->refresh();
             }
             $model->create_date   = date('Y-m-d H:i:s');
             
@@ -241,6 +260,10 @@ class AssignmentController extends Controller
             }
             foreach($params['User'] as $column=>$value){
                 $model->$column = $value;
+            }
+            if( $error = self::accountError($model) ){
+                Yii::$app->session->setFlash('error', $error);
+                return $this->refresh();
             }
             
             $model->save(false);

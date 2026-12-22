@@ -349,3 +349,78 @@
     #toast-container.toast-top-right { top: 70px; left: 12px; right: 12px; }
     #toast-container.toast-top-right > div { width: auto; }
 }
+
+/* ---- Đợt 1 (22/12/2026): H1 trang chủ, giới thiệu + phân trang chuyên mục, đồng ý dữ liệu / cookie ---- */
+.home_title { font-size: 20px; font-weight: 700; margin: 14px 0; }
+.product_top_title h1, .sale_index h1 { font-size: 24px; font-weight: 700; margin: 0; }
+.category_intro { margin: 10px 0 16px; line-height: 1.6; max-width: 900px; }
+.category_pages { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 16px 0 24px; }
+.category_pages a { min-width: 36px; padding: 6px 10px; text-align: center; border: 1px solid #ddd; border-radius: 6px; color: inherit; }
+.category_pages a.active { background: #f57c00; border-color: #f57c00; color: #fff; }
+.data_consent { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; font-weight: 400; margin: 12px 0; cursor: pointer; text-align: left; }
+.data_consent input { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
+.data_consent a, .cookie_consent a { text-decoration: underline; }
+.cookie_consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 9999; max-width: 760px; margin: 0 auto; padding: 16px; background: #fff; color: #222; border-radius: 10px; box-shadow: 0 6px 30px rgba(0,0,0,.25); display: flex; gap: 16px; align-items: center; }
+.cookie_consent[hidden] { display: none; }
+.cookie_consent p { margin: 0; font-size: 13px; line-height: 1.5; }
+.cookie_consent > div { display: flex; gap: 8px; flex-shrink: 0; }
+.cookie_consent button { padding: 9px 14px; border-radius: 6px; border: 1px solid #bbb; background: #fff; font-size: 13px; }
+.cookie_consent button.primary { background: #f57c00; border-color: #f57c00; color: #fff; }
+@media (max-width: 991px) { .cookie_consent { flex-direction: column; align-items: stretch; bottom: 76px; } .cookie_consent > div button { flex: 1; } }
+
+/* Liên hệ nổi, form báo giá, bảng thông số */
+.float_contact{position:fixed;right:16px;bottom:24px;z-index:900;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.float_contact a{width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+.float_contact a[href^="tel:"]{background:#16a34a}
+.float_contact button{border:0;border-radius:24px;padding:12px 18px;background:#1d4ed8;color:#fff;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.lead_modal{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.lead_modal[hidden]{display:none}
+.lead_box{position:relative;background:#fff;border-radius:12px;padding:20px;width:100%;max-width:440px;max-height:100%;overflow:auto}
+.lead_box h2{font-size:20px;font-weight:700;margin:0 0 10px}
+.lead_box label{display:block;margin-bottom:10px;font-size:14px}
+.lead_box input:not([type=checkbox]),.lead_box select,.lead_box textarea,.warranty_form input{display:block;width:100%;border:1px solid #c7cdd6;border-radius:8px;padding:9px 11px;font-size:16px;background:#fff}
+.lead_box .lead_consent{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.lead_box .btn_action{width:100%;border:0;border-radius:8px;padding:12px;color:#fff;font-weight:700}
+.lead_close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px;line-height:1}
+.lead_hp{position:absolute;left:-9999px}
+.form_error{color:#c81e1e;font-size:14px}
+.warranty_form{max-width:420px;margin:12px 0}
+.warranty_form .btn_action{margin-top:10px;border:0;border-radius:8px;padding:10px 24px;color:#fff}
+.spec_table{width:100%;max-width:720px;border-collapse:collapse;margin:10px 0}
+.spec_table th,.spec_table td{border:1px solid #e5e7eb;padding:9px 12px;text-align:left;vertical-align:top}
+.spec_table th{width:38%;background:#f8fafc;font-weight:600}
+.product_faq details{border-bottom:1px solid #e5e7eb;padding:10px 0}
+.product_faq summary{font-weight:600;cursor:pointer}
+@media (max-width:767px){.float_contact{bottom:84px}}
+
+/* Ảnh có srcset: thuộc tính height chỉ để giữ chỗ, không ép méo ảnh */
+:where(img[srcset]) { height: auto; }
+.card_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 14px 0; }
+.info_card { display: block; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; color: inherit; background: #fff; }
+.info_card img { width: 100%; height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
+.info_card h2, .info_card h3 { font-size: 17px; line-height: 1.4; margin: 0 0 6px; }
+.info_card p { margin: 0 0 4px; }
+.article_image { width: 100%; max-height: 460px; object-fit: cover; border-radius: 10px; margin: 10px 0 16px; }
+.model_filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.model_filter label { margin: 0; }
+.model_filter select, .review_form input, .review_form select, .review_form textarea { min-height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #fff; max-width: 100%; }
+.review_form { display: grid; gap: 12px; max-width: 520px; margin: 12px 0 20px; }
+.review_form label { display: grid; gap: 4px; margin: 0; }
+.stock_status { margin: 8px 0 0; font-weight: 600; color: #b45309; }
+.stock_status.in_stock { color: #047857; }
+.more_actions { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+.more_actions button, .more_actions a { min-height: 40px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; color: #0068b8; text-decoration: underline; }
+.product_video iframe, .product_video video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; }
+.tag_links { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag_links a { border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 14px; }
+.compare_wrap { overflow-x: auto; margin: 14px 0; }
+.compare_table { min-width: 560px; table-layout: fixed; }
+.compare_table img { width: 100%; height: 140px; object-fit: contain; display: block; margin-bottom: 8px; }
+#compare_bar { position: fixed; left: 16px; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 14px; background: #0f172a; color: #fff; border-radius: 999px; padding: 8px 8px 8px 18px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+#compare_bar span { color: #fff; }
+#compare_bar a { background: #fff; color: #0f172a !important; border-radius: 999px; padding: 6px 16px; font-weight: 600; }
+#compare_bar button { background: none; border: 0; color: #fff; font-size: 22px; width: 36px; height: 36px; }
+@media (max-width: 991px) { #compare_bar { bottom: 208px; font-size: 13px; padding-left: 14px; gap: 10px; } }
+.product_description .product_desc_content, .page_content > p, .page_content > ul { max-width: 860px; width: auto; }
+.compare_wrap .compare_table { width: 100%; max-width: 100%; }
+.compare_wrap + .btn_action { width: auto; padding: 0 24px; }

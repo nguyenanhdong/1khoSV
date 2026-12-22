@@ -32,6 +32,12 @@ class Banner extends \yii\db\ActiveRecord
         return [
             [['name','image'],'required','message'=>'Nhập {attribute}'],
             [['image'], 'string', 'max' => 400],
+            [['link', 'alt'], 'trim'],
+            [['alt'], 'string', 'max' => 255],
+            [['link'], 'string', 'max' => 500],
+            [['link'], 'match', 'pattern' => '#^(https?://|/(?!/))#i', 'message' => 'Liên kết phải bắt đầu bằng https:// hoặc /'],
+            [['category_id'], 'default', 'value' => 0],
+            [['category_id'], 'integer'],
             [['description','type_show','is_show_button','type','date_start','date_end','type'], 'safe'],
         ];
     }
@@ -68,13 +74,15 @@ class Banner extends \yii\db\ActiveRecord
             'date_start' => 'Ngày bắt đầu',
             'date_end' => 'Ngày kết thúc',
             'type' => 'Loại',
+            'link' => 'Liên kết khi bấm',
+            'alt' => 'Mô tả ảnh (alt)',
         ];
     }
 
     public static function getListBannerApp($type){
         $domain = Yii::$app->params['urlDomain'];
         $sql_banner = '
-            SELECT id, concat("' . $domain . '",image) as image, category_id
+            SELECT id, concat("' . $domain . '",image) as image, category_id, name, link, alt
             FROM banner where is_delete = 0 and type = :type and (( date_start is null and date_end is null ) or ( date_start <= "' . date('Y-m-d') . '" and date_end >= "' . date('Y-m-d') . '"))
         ';
         return Yii::$app->db->CreateCommand($sql_banner, [':type' => $type])->queryAll();

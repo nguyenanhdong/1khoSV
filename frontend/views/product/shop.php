@@ -66,8 +66,8 @@ $agent = $data['agentInfo'];
                             </div>
                             <div class="sale_text">
                                 <div>
-                                    <p><?= HelperController::formatPrice($row['price']) ?></p>
-                                    <span><?= HelperController::formatPrice($row['price_old']) ?></span>
+                                    <p><?= HelperController::priceText($row['price']) ?></p>
+                                    <span><?= $row['price_old'] ? HelperController::formatPrice($row['price_old']) : '' ?></span>
                                 </div>
                                 <p>Kết thúc sau <strong><?= $row['date_sale_remain'] ?> ngày</strong></p>
                                 <p>Chỉ còn <strong><?= $row['quantity_in_stock'] ?> sản phẩm</strong></p>

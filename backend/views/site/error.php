@@ -3,25 +3,13 @@
 /* @var $this yii\web\View */
 /* @var $name string */
 /* @var $message string */
-/* @var $exception Exception */
 
 use yii\helpers\Html;
 
 $this->title = $name;
 ?>
-<div class="site-error">
-
-<h1>Trang không tồn tại( #404)</h1>
-
-    <div class="alert alert-danger">
-        <?= nl2br(Html::encode($message)) ?>
-    </div>
-
-    <p>
-        Trang bạn yêu cầu không tồn tại
-    </p>
-    <p>
-        Vui lòng liên hệ lại với chúng tôi. Xin cảm ơn!
-    </p>
-
+<div style="padding:24px;text-align:center">
+    <h1 style="font-size:20px;font-weight:800;margin-bottom:8px">Không thực hiện được</h1>
+    <p><?= nl2br(Html::encode($message)) ?></p>
+    <p style="margin-top:14px"><a href="/">Về trang chủ CMS</a></p>
 </div>

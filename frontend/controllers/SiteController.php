@@ -4,6 +4,7 @@ namespace frontend\controllers;
 use backend\controllers\ApiNewController;
 use backend\models\Config;
 use common\models\Users;
+use frontend\components\Seo;
 use frontend\components\SiteInfo;
 use Yii;
 use yii\filters\AccessControl;
@@ -33,6 +34,8 @@ class SiteController extends Controller
         'tuyen-dung'          => ['RECRUITMENT', 'Tuyển dụng'],
     ];
 
+    const DRAFT_MARK = '[CẦN XÁC NHẬN';
+
     public function behaviors()
     {
         return [
@@ -53,14 +56,22 @@ class SiteController extends Controller
     public function actions()
     {
         return [
-            'error' => ['class' => 'yii\web\ErrorAction'],
+            'error' => ['class' => 'frontend\components\ErrorPage'],
         ];
     }
 
     public function actionIndex()
     {
         $dataHome = ApiNewController::Home();
+        $seo = Config::findOne(['key' => 'HOME_SEO']);
+        Seo::set($this->view, [
+            'title'       => $seo && $seo->meta_title ? $seo->meta_title : 'Máy cày, máy nông nghiệp, phụ tùng, dầu mỡ | 1Kho',
+            'description' => $seo && $seo->meta_description ? $seo->meta_description : '1Kho bán máy cày, máy nông nghiệp, động cơ, phụ tùng, vòng bi và dầu mỡ. Xem hình ảnh, giá bán từng sản phẩm và liên hệ để được tư vấn chọn máy.',
+            'canonical'   => ['/site/index'],
+        ]);
+        Seo::organization($this->view);
         return $this->render('index', [
+            'heading'  => 'Máy cày, máy nông nghiệp, phụ tùng và dầu mỡ',
             'dataHome' => isset($dataHome['data']) ? $dataHome['data'] : []
         ]);
     }
@@ -73,7 +84,9 @@ class SiteController extends Controller
         if (!isset(self::PAGES[$slug])) {
             return '';
         }
-        return trim((string)Config::getConfigApp(self::PAGES[$slug][0]));
+        $content = trim((string)Config::getConfigApp(self::PAGES[$slug][0]));
+        // Bản nháp còn chỗ chờ chủ sở hữu xác nhận thì chưa hiện ra web
+        return strpos($content, self::DRAFT_MARK) !== false ? '' : $content;
     }
 
     public function actionPage($slug)
@@ -82,13 +95,39 @@ class SiteController extends Controller
             throw new NotFoundHttpException('Trang không tồn tại');
         }
         [$key, $title] = self::PAGES[$slug];
-        $this->view->title = $title . ' - 1Kho';
-        $this->view->registerMetaTag(['name' => 'description', 'content' => $title . ' tại sàn thương mại 1Kho']);
+        $content = self::pageContent($slug);
+        $seo = Config::findOne(['key' => $key]);
+        Seo::set($this->view, [
+            'title'       => $seo && $seo->meta_title ? $seo->meta_title : $title . (strpos($title, '1Kho') === false ? ' | 1Kho' : ''),
+            'description' => $seo && $seo->meta_description ? $seo->meta_description : ($content !== '' ? Seo::describe($content) : $title . ' của 1Kho.'),
+            'canonical'   => ['/site/page', 'slug' => $slug],
+            'noindex'     => $content === '',
+        ]);
         return $this->render('page', [
             'slug'    => $slug,
             'title'   => $title,
-            'content' => self::pageContent($slug),
+            'content' => $content,
         ]);
+    }
+
+    /** Tìm đại lý: chỉ đại lý đồng ý công khai (bật trong CMS → Đại lý) */
+    public function actionDealers($tinh = '')
+    {
+        $rows = (new \yii\db\Query())->select(['d.name', 'd.phone', 'd.address', 'province' => 'p.province_name'])->from(['d' => 'dealer'])
+            ->innerJoin(['p' => 'province'], 'p.id = d.province_id')->where(['d.status' => 1, 'd.show_on_web' => 1])->orderBy(['p.province_name' => SORT_ASC, 'd.name' => SORT_ASC])->all();
+        $groups = [];
+        foreach ($rows as $r) {
+            $groups[$r['province']][] = $r;
+        }
+        $provinces = array_keys($groups);
+        $tinh = in_array($tinh, $provinces, true) ? $tinh : '';
+        Seo::set($this->view, [
+            'title'       => 'Tìm đại lý 1Kho theo tỉnh thành',
+            'description' => 'Danh sách đại lý bán máy nông nghiệp, phụ tùng của 1Kho theo tỉnh thành, kèm địa chỉ và số điện thoại.',
+            'canonical'   => ['/site/dealers'],
+            'noindex'     => !$rows,
+        ]);
+        return $this->render('dealers', ['groups' => $tinh !== '' ? [$tinh => $groups[$tinh]] : $groups, 'provinces' => $provinces, 'province' => $tinh]);
     }
 
     /* Đường dẫn cũ → trang nội dung mới */
@@ -99,7 +138,12 @@ class SiteController extends Controller
 
     public function actionContact($topic = '')
     {
-        $this->view->title = ($topic === 'seller' ? 'Bán hàng cùng 1Kho' : 'Liên hệ') . ' - 1Kho';
+        Seo::set($this->view, [
+            'title'       => ($topic === 'seller' ? 'Bán hàng cùng' : 'Liên hệ') . ' 1Kho',
+            'description' => 'Thông tin liên hệ 1Kho: địa chỉ, hotline, email và các kênh hỗ trợ. Liên hệ để được tư vấn máy nông nghiệp, phụ tùng, hỗ trợ đơn hàng và bảo hành.',
+            'canonical'   => ['/site/contact'],
+            'noindex'     => $topic !== '',
+        ]);
         return $this->render('contact', ['contact' => SiteInfo::contact(), 'seller' => $topic === 'seller']);
     }
 
@@ -111,9 +155,13 @@ class SiteController extends Controller
             return $this->goHome();
         }
         if (!Yii::$app->request->isPost) {
+            $this->view->title = 'Đăng nhập | 1Kho';
             return $this->render('login');
         }
         Yii::$app->response->format = Response::FORMAT_JSON;
+        if (Yii::$app->request->post('consent') !== '1') {
+            return ['status' => false, 'message' => 'Vui lòng đồng ý xử lý dữ liệu cá nhân trước khi đăng nhập'];
+        }
         $type  = (string)Yii::$app->request->post('type', '');
         $token = (string)Yii::$app->request->post('token', '');
         if ($type !== 'idToken' || $token === '') {

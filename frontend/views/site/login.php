@@ -10,6 +10,7 @@
             </div>
             <span>*Chúng tôi sẽ gửi cho bạn một OTP để hoàn tất <br> đăng ký của bạn</span>
         </div>
+        <?= $this->render('/layouts/consent') ?>
         <div class="submit_login">
             <div id="recaptcha-container"></div>
             <button type="button" id="btnPhone" class="btn_login">Đăng nhập</button>
@@ -47,7 +48,7 @@
     firebase.initializeApp(config);
     firebase.auth().languageCode = 'en';//Chú ý dòng này -> Lấy ngôn ngữ hiện tại đang active
     function sendIdToken(idToken) {
-        return $.ajax({ type: 'POST', url: '/site/login', data: {type: 'idToken', token: idToken} }).done(function (res) {
+        return $.ajax({ type: 'POST', url: '/site/login', data: {type: 'idToken', token: idToken, consent: 1} }).done(function (res) {
             if (res && res.status) {
                 toastr['success']('Đăng nhập thành công');
                 setTimeout(function () { window.location.href = res.redirect || '/'; }, 500);
@@ -57,9 +58,15 @@
         }).fail(function () { toastr['error']('Có lỗi xảy ra vui lòng thử lại sau'); });
     }
 
+    function hasConsent() {
+        if ($('#login [name=consent]').is(':checked')) return true;
+        toastr['warning']('Vui lòng đồng ý xử lý dữ liệu cá nhân trước khi đăng nhập');
+        return false;
+    }
+
     // Đăng nhập Google / Facebook qua Firebase (provider cần được bật trong Firebase Console → Authentication)
     function socialLogin(provider, $btn) {
-        if ($btn.prop('disabled')) return;
+        if ($btn.prop('disabled') || !hasConsent()) return;
         $btn.prop('disabled', true);
         firebase.auth().signInWithPopup(provider)
             .then(function (result) { return result.user.getIdToken(true); })
@@ -99,6 +106,7 @@
     );
     
     btnPhone.addEventListener('click', e => {
+        if (!hasConsent()) return;
         $('#btnPhone').append('<i class="spinner-border text-light"></i>');
         if( !flagShowOtp ){
             var phone_number = $.trim($('#phone_number').val());

@@ -73,7 +73,7 @@ class ApiNewController extends Controller
                     'class' => \yii\filters\Cors::className(),
                     'cors' => [
                         // restrict access to
-                        'Origin' => ['*'],
+                        'Origin' => Yii::$app->params['corsOrigins'],
                         'Access-Control-Request-Method' => ['POST', 'GET'],
                         // Allow only POST and PUT methods
                         'Access-Control-Request-Headers' => ['*'],
@@ -951,12 +951,7 @@ class ApiNewController extends Controller
 
             $listCateChild  = Category::getAllChildByParentId($modelCateParent->id);
 
-            $listCateIdProd = [-1];
-            if( $cate_child_id > 0 ){
-                $listCateIdProd = [$cate_child_id];
-            }else if(!empty($listCateChild)){
-                $listCateIdProd = ArrayHelper::map($listCateChild, 'id', 'id');
-            }
+            $listCateIdProd = $cate_child_id > 0 ? [$cate_child_id] : Category::productCategoryIds($modelCateParent->id);
 
             $listProduct    = Product::getProductByCategory($listCateIdProd, $product_tab, $limit, $offset);
 

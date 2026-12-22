@@ -1,23 +1,26 @@
 <?php
 
 use yii\helpers\Url;
+use yii\helpers\Html;
 use yii\web\View;
 use backend\models\Config;
+use common\components\Img;
 use backend\controllers\CommonController;
 use frontend\controllers\HelperController;
 
 ?>
 
 <div class="container">
+    <h1 class="home_title"><?= Html::encode($heading) ?></h1>
     <section class="banner">
         <div class="banner_index">
             <?php 
                 if(!empty($dataHome['banner'])){
-                    foreach($dataHome['banner'] as $row){
+                    foreach(array_values($dataHome['banner']) as $n => $row){
             ?>
             <div class="banner_item">
-                <a href="<?= !empty($row['category_id']) ? Url::to(['category/index', 'cate_parent_id' => $row['category_id']]) : 'javascript:;' ?>">
-                    <img src="<?= $row['image'] ?>" alt="banner home">
+                <a href="<?= Html::encode($row['link'] ?: (!empty($row['category_id']) ? Url::to(['category/index', 'cate_parent_id' => $row['category_id']]) : Url::to(['/product/search']))) ?>">
+                    <?= Img::tag($row['image'], $row['alt'] ?: $row['name'], ['sizes' => '(max-width: 1200px) 100vw, 1140px'] + ($n === 0 ? ['loading' => 'eager', 'fetchpriority' => 'high'] : [])) ?>
                 </a>
             </div>
             <?php }} ?>
@@ -35,14 +38,15 @@ use frontend\controllers\HelperController;
             ?>
                 <a href="<?= Url::to(['/category/index', 'cate_parent_id' => $row['id']]) ?>" class="cat_list_item">
                     <div class="flex-center">
-                        <img src="<?= $row['image'] ?>" alt="">
+                        <?= Img::tag($row['image'], $row['name'], ['sizes' => '120px']) ?>
                     </div>
-                    <p><?= $row['name'] ?></p>
+                    <p><?= Html::encode($row['name']) ?></p>
                 </a>
             <?php }} ?>
         </div>
     </section>
 
+    <?php if (!empty($dataHome['productSale'])): ?>
     <section class="sale_index">
         <h2>Săn sale cùng 1KHO</h2>
         <div class="sale_list slide_sale slick_global">
@@ -54,13 +58,13 @@ use frontend\controllers\HelperController;
                     <a href="<?= Url::to(['/product/detail', 'id' => $row['id']]) ?>">
                         <span class="num_sale">-<?= $row['percent_discount'] ?>%</span>
                         <div class="flex-center flex-column">
-                            <img class="sale_prod_avatar" src="<?= $row['image'] ?>" alt="Product sale">
+                            <?= Img::tag($row['image'], $row['name'], ['class' => 'sale_prod_avatar', 'sizes' => '220px']) ?>
                             <p class="title_prod line_2" title="<?= $row['name'] ?>"><?= $row['name'] ?></p>
                         </div>
                         <div class="sale_text">
                             <div>
-                                <p><?= HelperController::formatPrice($row['price']) ?></p>
-                                <span><?= HelperController::formatPrice($row['price_old']) ?></span>
+                                <p><?= HelperController::priceText($row['price']) ?></p>
+                                <span><?= $row['price_old'] ? HelperController::formatPrice($row['price_old']) : '' ?></span>
                             </div>
                             <p>Kết thúc sau <strong><?= $row['date_sale_remain'] ?> ngày</strong></p>
                             <p>Chỉ còn <strong><?= $row['quantity_in_stock'] ?> sản phẩm</strong></p>
@@ -73,6 +77,7 @@ use frontend\controllers\HelperController;
             <a target="_blank" href="<?= Url::to(['/category/index-sale']) ?>">Xem tất cả</a>
         </div>
     </section>
+    <?php endif; ?>
 
     <?php 
         if(!empty($dataHome['categoryProduct'])){
@@ -92,7 +97,7 @@ use frontend\controllers\HelperController;
                             if($i <= 6){
                 ?>
                     <a class="category_child" cat-id="<?= $catChild['id'] ?>" href="javascript:;">
-                        <img src="<?= $catChild['image'] ?>" alt="category child">
+                        <?= Img::tag($catChild['image'], $catChild['name'], ['sizes' => '120px']) ?>
                         <p class="line_2 text-center"><?= $catChild['name'] ?></p>
                     </a>
                 <?php }}} ?>
@@ -102,22 +107,7 @@ use frontend\controllers\HelperController;
                     if(!empty($row['product'])){
                         foreach($row['product'] as $prod){
                 ?> 
-                    <div class="product_item">
-                            <a href="<?= Url::to(['/product/detail', 'id' => $prod['id']]) ?>">
-                                <span class="prod_sale"><?= $prod['percent_discount'] ?> % <br> OFF</span>
-                                <img class="prod_avatar" src="<?= $prod['image'] ?>" alt="">
-                                <div class="prod_price_star">
-                                    <p class="prod_title line_2" title="<?= $prod['name'] ?>"><?= $prod['name'] ?></p>
-                                    <div class="des_prod mt-2">
-                                        <span><?= HelperController::formatPrice($prod['price']) ?></span>
-                                        <div class="flex-center">
-                                            <img src="/images/icon/star.svg" alt="Star">
-                                            <p class="product_star"><?= $prod['star'] ?> (<?= $prod['total_rate'] ?>)</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-                    </div>
+                    <?= $this->render('/product/_item', ['prod' => $prod]) ?>
                 <?php }} ?>
             </div>
         </section>
