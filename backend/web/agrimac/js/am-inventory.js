@@ -106,6 +106,12 @@
         $('#am-part-total').text(AM.money(parts.reduce(function (s, p) { return s + p.stock * p.cost; }, 0)));
     }
 
+    /** Phiếu của đơn web: mã đơn đã có ở cột Tham chiếu nên không lặp lại ghi chú */
+    function txReason(t) {
+        if (t.web) return t.type === 'import' ? '↩ Nhập lại từ đơn web' : '🛒 Xuất bán khách mua trên web';
+        return [EXPORT_REASONS[t.reason], t.note].filter(Boolean).join(' · ');
+    }
+
     function renderTx() {
         $('#am-tx-rows').html(txs.filter(function (t) { return !txFilter || t.type === txFilter; }).map(function (t) {
             var imp = t.type === 'import', isPart = t.itemType === 'part';
@@ -118,7 +124,7 @@
                 '<td class="am-price" style="font-size:12px">' + AM.money(t.price) + '</td>' +
                 '<td class="am-price"><span style="font-weight:700;color:' + (imp ? '#2563eb' : '#7c3aed') + '">' + AM.money(t.qty * t.price) + '</span></td>' +
                 '<td style="color:#9ca3af;font-size:12px">' + AM.esc(t.date) + '</td>' +
-                '<td style="font-size:11px;color:#6b7280;max-width:180px">' + AM.esc([EXPORT_REASONS[t.reason], t.note].filter(Boolean).join(' · ')) + '</td></tr>';
+                '<td style="font-size:11px;color:#6b7280;max-width:180px">' + AM.esc(txReason(t)) + '</td></tr>';
         }).join(''));
     }
 

@@ -1066,7 +1066,7 @@ class AgrimacRepo
             return [
                 'id' => $r['code'], 'type' => $r['type'] === 'import' ? 'import' : 'export', 'itemType' => $r['item_type'], 'prod' => $r['item'],
                 'qty' => (int)$r['qty'], 'ref' => $r['supplier'] ?: ($r['order_code'] ?: ($r['market_order_id'] ? 'Đơn web #' . $r['market_order_id'] : '—')), 'date' => self::vnDate($r['created_at']),
-                'price' => (int)$r['unit_price'], 'reason' => $r['reason'] === 'purchase' ? null : $r['reason'], 'note' => $r['note'],
+                'price' => (int)$r['unit_price'], 'reason' => $r['reason'] === 'purchase' ? null : $r['reason'], 'note' => $r['note'], 'web' => (bool)$r['market_order_id'],
             ];
         }, $rows);
     }

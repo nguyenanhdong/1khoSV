@@ -57,5 +57,5 @@ $set(0); [, $b] = $req("$web/info/cancel-order", $u, ['id' => $id]); $ok('Khách
 [$c, $b] = $req("$cms/agrimac/orders", 'hai.nv'); $ok('Kinh doanh thấy tab đơn web, không có quyền hoàn tiền', $c === 200 && strpos($b, 'data-scope="market"') && strpos($b, '"canRefund":false'), $b);
 [$c, $b] = $req("$cms/agrimac/lookup?type=market-order&id=$id", 'hai.nv'); $ok('Kinh doanh xem được chi tiết đơn', $c === 200 && !empty(json_decode($b, true)['row']['vouchers']), $b);
 foreach (['tuan.tm' => 'Kho vận', 'loi.nt' => 'Lắp ráp'] as $as => $l) { [$c] = $req("$cms/agrimac/lookup?type=market-order&id=$id", $as); $ok("$l không xem được đơn web", $c === 403, $c); }
-[$c, $b] = $req("$cms/agrimac/inventory", 'admin'); $ok('Trang kho ghi rõ đơn web', $c === 200 && strpos($b, "web #$id") !== false, $b);
+[$c, $b] = $req("$cms/agrimac/inventory", 'admin'); $ok('Trang kho ghi rõ đơn web', $c === 200 && strpos($b, "web #$id") !== false && strpos($b, '"web":true') !== false, $b);
 echo "\n$n trường hợp, $bad sai\n"; exit($bad ? 1 : 0);
