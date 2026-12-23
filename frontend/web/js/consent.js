@@ -1,4 +1,4 @@
-/* Đồng ý cookie: chỉ tải Google Analytics khi khách bấm "Đồng ý". Mở lại lựa chọn bằng link [data-consent-open] ở chân trang. */
+/* Đồng ý cookie: chỉ tải Google Analytics khi khách bấm "Đồng ý". */
 (function () {
   'use strict';
   var KEY = 'cookie_consent', gaId = document.currentScript.getAttribute('data-ga'), box = document.getElementById('cookie_consent');
@@ -43,9 +43,6 @@
       save(choice);
       box.hidden = true;
       if (choice === 'granted') { window['ga-disable-' + gaId] = false; loadAnalytics(); } else clearAnalytics();
-    } else if (e.target.closest('[data-consent-open]')) {
-      e.preventDefault();
-      box.hidden = false;
     }
   });
 })();

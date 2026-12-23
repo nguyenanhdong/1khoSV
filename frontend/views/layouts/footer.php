@@ -73,12 +73,13 @@ $appIos = SiteInfo::get('app_ios');
                 Html::encode(SiteInfo::get('address')),
                 SiteInfo::get('working_hours') !== '' ? 'Giờ làm việc: ' . Html::encode(SiteInfo::get('working_hours')) : '',
             ])) ?></p>
-            <p>
-                <?php foreach (['facebook' => 'Facebook', 'shopee' => 'Shopee', 'bct_url' => 'Đã thông báo Bộ Công Thương'] as $key => $label): ?>
-                    <?php if (preg_match('#^https?://#i', SiteInfo::get($key))): ?><a href="<?= Html::encode(SiteInfo::get($key)) ?>" target="_blank" rel="noopener"><?= $label ?></a> · <?php endif; ?>
-                <?php endforeach; ?>
-                <a href="#" data-consent-open>Tuỳ chọn cookie</a>
-            </p>
+            <?php $links = [];
+            foreach (['facebook' => 'Facebook', 'shopee' => 'Shopee', 'bct_url' => 'Đã thông báo Bộ Công Thương'] as $key => $label) {
+                if (preg_match('#^https?://#i', SiteInfo::get($key))) {
+                    $links[] = Html::a($label, SiteInfo::get($key), ['target' => '_blank', 'rel' => 'noopener']);
+                }
+            } ?>
+            <?php if ($links): ?><p><?= implode(' · ', $links) ?></p><?php endif; ?>
             <p>© <?= date('Y') ?> <?= Html::encode(SiteInfo::get('name', '1Kho')) ?>. All rights reserved.</p>
         </div>
     </div>
