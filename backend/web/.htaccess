@@ -1,4 +1,6 @@
 RewriteEngine on
+# File log không được mở từ trình duyệt
+RewriteRule ^logs(/|$) - [F,L]
 # Không bao giờ chạy mã trong thư mục tải lên
 RewriteRule ^uploads/.*\.(?i:php\d?|phtml|phar|pl|py|cgi|sh)$ - [F,L]
 # Chuyển header Authorization (HTTP Basic) cho PHP chạy CGI/FPM — cần cho API /gpt/

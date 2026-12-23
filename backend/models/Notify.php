@@ -48,6 +48,11 @@ class Notify extends \yii\db\ActiveRecord
     }
 
     public static function insertNotify($user_id, $title, $desc, $content, $isShowButton, $category_id, $obj_id, $user_notify){
+        // notify_user / notify_unread có khoá ngoại tới bảng user: người nhận không tồn tại (sản phẩm tạo từ CMS có agent_id = 0)
+        // thì bỏ qua, nếu không cả giao dịch đặt hàng bị huỷ. Đơn vẫn hiện ở CMS > Đơn hàng.
+        if (!$user_id || !(new \yii\db\Query())->from('user')->where(['id' => $user_id])->exists(self::getDb())) {
+            return;
+        }
         $model                  = new Notify;
         $model->title           = $title;
         $model->description     = $desc;

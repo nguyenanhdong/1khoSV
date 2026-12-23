@@ -199,10 +199,7 @@ class Order extends \yii\db\ActiveRecord
             $dataReturn['status'] = true;
         }catch(\Exception $e){
             $transaction->rollBack();
-            $data = $params;
-            $data['message'] = $e->getMessage();
-            $Util = new Util;
-            $Util->writeLog('order-error', $data);
+            Yii::error('Đặt hàng lỗi, khách #' . $modelUser->id . ' ' . json_encode($params) . ': ' . $e, 'order');
             $dataReturn['msg'] = Response::getErrorMessage('sys', Response::KEY_SYS_ERR);
         }
 
