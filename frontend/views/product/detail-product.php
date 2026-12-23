@@ -210,11 +210,12 @@ $fileUrl = function ($url) { return strpos($url, '/') === 0 ? Yii::$app->params[
     </section>
     <?php endif; ?>
     <?= $this->render('/product/template-comment', ['product' => $product]) ?>
-    <?php if(!empty($product['product_suggest'])){ ?>
+    <?php $suggest = array_filter((array)$product['product_suggest'], function ($row) use ($info) { return (int)$row['id'] !== (int)$info['id']; }); ?>
+    <?php if ($suggest) { ?>
         <section class="product_relate">
             <h2>Sản phẩm gợi ý</h2>
             <div class="product_list">
-                <?php foreach ($product['product_suggest'] as $row) { if ((int)$row['id'] !== (int)$info['id']) echo $this->render('_item', ['prod' => $row]); } ?>
+                <?php foreach ($suggest as $row) { echo $this->render('_item', ['prod' => $row]); } ?>
             </div>
         </section>
     <?php } ?>

@@ -25,7 +25,7 @@
     }
 
     function renderWarranties() {
-        $('#am-warranty-rows').html(warranties.map(function (w) {
+        $('#am-warranty-rows').html(!warranties.length ? '<tr><td colspan="10" class="am-empty" style="padding:30px">Chưa có máy nào kích hoạt bảo hành</td></tr>' : warranties.map(function (w) {
             var dealer = AM.dealer(w.dealer) || {}, active = w.status === 'active';
             return '<tr><td><span style="font-weight:700;font-size:11px;color:#6b7280">' + AM.esc(w.serial) + '</span>' +
                 (w.qr ? ' <a href="' + AM.esc(AM.url('activate', { token: w.qr })) + '" target="_blank" rel="noopener" title="Mở trang khách quét QR" style="font-size:11px">🔗</a>' : '') + '</td>' +

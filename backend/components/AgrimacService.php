@@ -53,7 +53,7 @@ class AgrimacService
         'order.payVoid'        => ['voidPayment', ['orders', 'dealers'], ['admin', 'sale']],
         'carrier.save'         => ['saveCarrier', ['carriers', 'orders', 'warehouse'], ['admin', 'sale', 'delivery']],
         'carrier.delete'       => ['deleteCarrier', ['carriers'], ['admin', 'sale', 'delivery']],
-        'market.status'        => ['setMarketOrderStatus', ['orders'], ['admin']],
+        'market.status'        => ['setMarketOrderStatus', ['orders'], ['admin', 'sale']],
         'market.refund'        => ['processMarketRefund', ['orders'], ['admin']],
         'warranty.activate'    => ['activateWarranty', ['warranty'], ['admin', 'sale']],
         'claim.save'           => ['saveClaim', ['warranty'], ['admin', 'sale']],
@@ -1903,7 +1903,7 @@ class AgrimacService
     private function setMarketOrderStatus(array $d)
     {
         $id = (int)preg_replace('/\D/', '', (string)($d['id'] ?? ''));
-        $o = (new Query())->from('order')->where(['id' => $id])->one($this->db);
+        $o = $this->lockMarketOrder($id);
         if (!$o) {
             throw new Invalid(['id' => 'Đơn hàng không tồn tại']);
         }
@@ -1915,6 +1915,9 @@ class AgrimacService
         }
         if ($status === D::MARKET_ORDER_CANCELLED && $note === '') {
             $errors['note'] = 'Vui lòng nhập lý do hủy';
+        }
+        if ($status === D::MARKET_ORDER_REFUND && (int)$o['status'] !== $status && !D::canMarketRefund($this->role)) {
+            $errors['status'] = 'Chỉ CEO được chuyển đơn sang Hoàn tiền';
         }
         $this->fail($errors);
 
@@ -1928,11 +1931,69 @@ class AgrimacService
             $set['time_cancel'] = $now;
         }
         $this->db->createCommand()->update('order', $set, ['id' => $id])->execute();
+        // Hoàn tiền: máy có thể hỏng hoặc chưa về, chỉ nhập lại kho khi người xử lý xác nhận đã nhận hàng
+        $stock = '';
+        if (in_array($status, D::MARKET_ORDER_HOLD, true)) {
+            $stock = $this->holdMarketStock($id);
+        } elseif ($status !== D::MARKET_ORDER_REFUND || !empty($d['restock'])) {
+            $stock = $this->releaseMarketStock($id);
+        }
         $label = D::MARKET_ORDER_STATUS[$status]['label'];
-        return ['message' => '✓ Đơn #' . $id . ' → ' . $label, 'data' => ['marketOrder' => R::marketOrder($id), 'counts' => R::marketOrderCounts()]];
+        return ['message' => '✓ Đơn #' . $id . ' → ' . $label . $stock, 'data' => ['marketOrder' => R::marketOrder($id), 'counts' => R::marketOrderCounts()]];
     }
 
     /** Duyệt / từ chối yêu cầu trả hàng - hoàn tiền của khách (order_refund). Duyệt thì đơn chuyển sang "Hoàn tiền". */
+    private function lockMarketOrder($id)
+    {
+        return $this->db->createCommand('SELECT * FROM `order` WHERE id = :id FOR UPDATE', [':id' => (int)$id])->queryOne();
+    }
+
+    /** Dòng phiếu kho cho đơn web. Lấy theo id vì sản phẩm có thể đã ẩn sau khi khách đặt. $qtys: [product_id => số lượng] */
+    private function marketLines(array $qtys, array $prices)
+    {
+        ksort($qtys);
+        $lines = [];
+        foreach ($qtys as $productId => $qty) {
+            $p = $this->db->createCommand('SELECT id, name, quantity_in_stock, cost_price FROM product WHERE id = :id FOR UPDATE', [':id' => (int)$productId])->queryOne();
+            if (!$p) {
+                throw new Invalid([], 'Sản phẩm #' . $productId . ' của đơn không còn trong hệ thống');
+            }
+            $lines[] = ['product', ['table' => 'product', 'id' => (int)$p['id'], 'name' => $p['name'], 'stock' => (int)$p['quantity_in_stock'], 'stockCol' => 'quantity_in_stock', 'cost' => (int)$p['cost_price']], $qty, (int)($prices[$productId] ?? 0)];
+        }
+        return $lines;
+    }
+
+    private function marketPrices($orderId)
+    {
+        return array_column((new Query())->select(['product_id', 'price'])->from('order_product')->where(['order_id' => $orderId])->all($this->db), 'price', 'product_id');
+    }
+
+    /** Trừ kho một lần khi đơn web được xác nhận; đơn đã trừ rồi thì bỏ qua. */
+    private function holdMarketStock($orderId)
+    {
+        if (R::marketOrderHeld($orderId)) {
+            return '';
+        }
+        $rows = (new Query())->select(['product_id', 'n' => 'SUM(quantity)'])->from('order_product')->where(['order_id' => $orderId])->groupBy('product_id')->all($this->db);
+        $qtys = array_filter(array_map('intval', array_column($rows, 'n', 'product_id')), function ($n) { return $n > 0; });
+        if (!$qtys) {
+            return '';
+        }
+        $v = $this->writeVoucher('export', 'sale', -1, $this->marketLines($qtys, $this->marketPrices($orderId)), ['market_order_id' => $orderId, 'note' => 'Đơn web #' . $orderId]);
+        return ' · đã trừ kho (' . $v['code'] . ')';
+    }
+
+    /** Nhập lại đúng số lượng đơn web đang giữ. */
+    private function releaseMarketStock($orderId)
+    {
+        $held = R::marketOrderHeld($orderId);
+        if (!$held) {
+            return '';
+        }
+        $v = $this->writeVoucher('import', 'other', 1, $this->marketLines($held, $this->marketPrices($orderId)), ['market_order_id' => $orderId, 'note' => 'Nhập lại từ đơn web #' . $orderId]);
+        return ' · đã nhập lại kho (' . $v['code'] . ')';
+    }
+
     private function processMarketRefund(array $d)
     {
         $refund = (new Query())->from('order_refund')->where(['id' => (int)($d['refundId'] ?? 0)])->one($this->db);

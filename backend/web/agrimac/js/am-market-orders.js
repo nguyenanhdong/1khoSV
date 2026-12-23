@@ -124,7 +124,7 @@
     function refundsHtml(refunds) {
         return refunds.map(function (r) {
             var color = r.status === 1 ? '#059669' : r.status === 2 ? '#ef4444' : '#f59e0b';
-            var actions = r.status === 0
+            var actions = r.status === 0 && cfg.canRefund
                 ? '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="am-btn-block" data-refund="approve" data-rid="' + r.id + '" style="background:#059669">✓ Đồng ý hoàn tiền</button>' +
                   '<button type="button" class="am-btn-block" data-refund="reject" data-rid="' + r.id + '" style="background:#fff;color:#ef4444;border:1.5px solid #fecaca">✕ Từ chối</button></div>'
                 : '';
@@ -173,6 +173,10 @@
                 : '<div style="font-size:12px;color:#6b7280;font-weight:600">1KHO bán trực tiếp</div>') +
             (o.cancel ? section('✕ HỦY ĐƠN', facts([['Người hủy', o.cancel.by], ['Lý do', o.cancel.reason], ['Thời gian hủy', o.cancel.at]])) : '') +
             (o.refunds.length ? section('↩ YÊU CẦU TRẢ HÀNG / HOÀN TIỀN (' + o.refunds.length + ')', refundsHtml(o.refunds)) : '') +
+            section('🏬 KHO', facts([
+                ['Tồn kho', o.stockHeld ? 'Đã trừ ' + o.stockHeld + ' sản phẩm' : (o.vouchers.length ? 'Đã nhập lại kho' : 'Chưa trừ (trừ khi xác nhận đơn)')],
+                ['Phiếu kho', o.vouchers.join(', ')]
+            ])) +
             section('🕒 KHÁC', facts([
                 ['Ngày tạo', o.createdAt], ['Cập nhật lần cuối', o.updatedAt],
                 ['Khách đã đánh giá', o.reviewed ? 'Đã đánh giá' : 'Chưa'],
@@ -223,7 +227,7 @@
         if (decision === 'approve') {
             AM.confirm({
                 title: '✓ Đồng ý trả hàng / hoàn tiền?',
-                message: 'Đơn ' + AM.esc(o.code) + ' sẽ chuyển sang trạng thái "Hoàn tiền". Nhớ chuyển khoản hoàn tiền cho khách.',
+                message: 'Đơn ' + AM.esc(o.code) + ' sẽ chuyển sang trạng thái "Hoàn tiền". Nhớ chuyển khoản hoàn tiền cho khách. Khi nhận lại hàng, bấm Cập nhật trạng thái để cộng tồn kho.',
                 okLabel: 'Đồng ý hoàn tiền',
                 okColor: '#059669',
                 onOk: function () { AM.api('market.refund', { refundId: rid, decision: 'approve' }).done(applyResult); }
@@ -248,16 +252,21 @@
             submitLabel: '💾 Cập nhật',
             fields: [
                 { name: 'status', label: 'Trạng thái', type: 'select', required: true, full: true, placeholder: '— Chọn trạng thái —',
-                  options: $.map(STATUS, function (s, k) { return [[k, s.label]]; }) },
+                  options: $.map(STATUS, function (s, k) { return +k === 4 && !cfg.canRefund && o.status !== 4 ? null : [[k, s.label]]; }),
+                  hint: 'Xác nhận đơn: trừ tồn kho. Hủy hoặc đưa về chờ xử lý: tự nhập lại kho.' }
+            ].concat(o.stockHeld && (cfg.canRefund || o.status === 4) ? [
+                { name: 'restock', label: 'Khi hoàn tiền: hàng đã về kho chưa?', type: 'select', full: true,
+                  options: [['', 'Chưa về hoặc hỏng, không cộng tồn'], ['1', 'Đã nhận lại, cộng vào tồn kho']] }
+            ] : [], [
                 { name: 'note', label: 'Ghi chú / lý do hủy', type: 'text', full: true, placeholder: 'Bắt buộc khi hủy đơn',
                   hint: 'Chọn "Đã mua hàng" sẽ ghi thời gian thanh toán (tính hạn trả hàng 10 ngày). Chọn "Hủy" ghi người hủy là 1Kho.' }
-            ],
-            values: { status: String(o.status), note: o.note || '' },
+            ]),
+            values: { status: String(o.status), note: o.note || '', restock: '' },
             validate: function (v) {
                 return String(v.status) === '5' && !$.trim(v.note) ? { note: 'Vui lòng nhập lý do hủy' } : {};
             },
             onSubmit: function (v) {
-                return AM.api('market.status', { id: o.id, status: v.status, note: v.note }).done(function (data) {
+                return AM.api('market.status', { id: o.id, status: v.status, note: v.note, restock: v.restock || '' }).done(function (data) {
                     state.detail = data.marketOrder;
                     if (data.counts) state.counts = data.counts;
                     renderDetail();

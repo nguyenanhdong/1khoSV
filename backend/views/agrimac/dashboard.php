@@ -81,6 +81,7 @@ $countWarranty = function ($status) use ($warranties) {
     <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px">
         <div class="am-card" style="padding:16px">
             <div class="am-section-title">📋 Đơn hàng gần đây</div>
+            <?php if (!$orders): ?><div class="am-empty">Chưa có đơn hàng nào</div><?php endif; ?>
             <?php foreach ($orders as $o): ?>
                 <div class="am-list-row">
                     <div>

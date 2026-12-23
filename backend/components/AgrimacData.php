@@ -159,13 +159,22 @@ class AgrimacData
     ];
     const MARKET_ORDER_CANCELLED = 5;
     const MARKET_ORDER_PURCHASED = 3;
+    const MARKET_ORDER_REFUND = 4;
+    /** Đã xác nhận, Đang giao, Đã mua: hàng đã trừ khỏi kho */
+    const MARKET_ORDER_HOLD = [1, 2, 3];
     const MARKET_PAYMENT = [1 => 'Chuyển khoản', 2 => 'Thanh toán khi nhận hàng (COD)'];
     const MARKET_CANCEL_BY = [1 => 'Khách hàng', 2 => 'Đại lý', 3 => '1Kho'];
     const MARKET_REFUND_STATUS = [0 => 'Đang chờ', 1 => 'Đồng ý trả hàng/hoàn tiền', 2 => 'Từ chối'];
     const MARKET_REFUND_SITUATION = [1 => 'Đã nhận hàng và hàng có vấn đề', 2 => 'Chưa nhận hàng / nhận thiếu hàng'];
 
-    /** Đơn sàn 1kho trước đây nằm ở trang quản trị sàn (chỉ Admin), nay là một tab của trang Đơn hàng. */
+    /** Đơn khách mua trên web: CEO và Kinh doanh xem, xử lý. */
     public static function canMarketOrders($role)
+    {
+        return in_array($role, ['admin', 'sale'], true);
+    }
+
+    /** Duyệt hoàn tiền cho khách: chỉ CEO. */
+    public static function canMarketRefund($role)
     {
         return $role === 'admin';
     }

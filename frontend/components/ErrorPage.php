@@ -13,7 +13,7 @@ class ErrorPage extends ErrorAction
 {
     const MAX_ROWS = 2000;
     /** Đường dẫn bot dò quét, không phải link hỏng của khách */
-    const NOISE = '#\.(php|aspx?|env|git|sql|bak|zip|ini|log|ya?ml)\b|/(wp-|\.|cgi-bin|vendor/|phpmyadmin)#i';
+    const NOISE = '#\.(php|aspx?|env|git|sql|bak|zip|ini|log|ya?ml|map|config|json)\b|/(wp-|\.|cgi-bin|vendor/|phpmyadmin)#i';
 
     public function run()
     {

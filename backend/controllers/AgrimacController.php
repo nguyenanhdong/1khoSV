@@ -169,7 +169,7 @@ class AgrimacController extends Controller
             case 'market-order':
                 if (!D::canMarketOrders($this->view->params['amRole'])) {
                     Yii::$app->response->statusCode = 403;
-                    return ['status' => false, 'message' => 'Chỉ Admin được xem đơn hàng sàn'];
+                    return ['status' => false, 'message' => 'Bạn không có quyền xem đơn web'];
                 }
                 if ($type === 'market-order') {
                     $order = R::marketOrder((int)$request->get('id'));
@@ -206,6 +206,7 @@ class AgrimacController extends Controller
             'counts'   => R::marketOrderCounts(),
             'statuses' => D::MARKET_ORDER_STATUS,
             'payments' => D::MARKET_PAYMENT,
+            'canRefund' => D::canMarketRefund($this->view->params['amRole']),
         ] : null;
         $codes = [];
         foreach ($orders as $o) {

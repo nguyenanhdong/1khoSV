@@ -23,7 +23,7 @@ $ops = [
     'dealer.collect' => $S, 'lead.save' => $S, 'lead.stage' => $S, 'lead.note' => $S, 'order.create' => $S, 'order.approve' => $S, 'order.export' => $D,
     'order.ship' => $D, 'order.receive' => $D, 'order.partsReceive' => $L, 'order.start' => $L, 'order.finish' => $L, 'order.stock' => $D,
     'order.assemblyNote' => $L, 'order.cancel' => $S, 'order.pay' => $S, 'order.payVoid' => $S, 'carrier.save' => $D, 'carrier.delete' => $D,
-    'market.status' => $A, 'market.refund' => $A, 'warranty.activate' => $S, 'claim.save' => $S, 'commission.pay' => $S, 'user.create' => $A, 'user.permission' => $A,
+    'market.status' => $S, 'market.refund' => $A, 'warranty.activate' => $S, 'claim.save' => $S, 'commission.pay' => $S, 'user.create' => $A, 'user.permission' => $A,
     'review.approve' => $A, 'redirect.save' => $A, 'redirect.delete' => $A,
 ];
 function call($url, $user, $post = null)

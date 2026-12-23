@@ -876,10 +876,7 @@ $(document).on('click','.see_more_product_history', function(){
 
 
 function formatNumber(number) {
-  console.log(number);
-  number = number.toLocaleString('it-IT', {style : 'currency', currency : 'VND'});
-  number = number.replace("VND", "");
-  return number;
+  return Number(number || 0).toLocaleString('vi-VN');
 }
 
 

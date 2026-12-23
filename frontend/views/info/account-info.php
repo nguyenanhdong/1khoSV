@@ -15,7 +15,7 @@ use yii\widgets\ActiveForm;
         'homeLink' => ['label' => '', 'url' => '/'],
         'links' => [
             // ['label' => '   Sample Post', 'url' => ['post/edit', 'id' => 1]],
-            'Ví voucher ',
+            'Thông tin cá nhân',
         ],
     ]);
 

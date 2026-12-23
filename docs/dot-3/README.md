@@ -63,3 +63,11 @@ Kiểm tra lại: `tests/dot-3/features.php` (68 ca), `tests/dot-3/report_data.p
     0 2 * * * DB_NAME=<tên DB> UPLOADS=<đường dẫn>/backend/web/uploads DEST=$HOME/backup_1kho OFFSITE='<lệnh chép {} ra ngoài>' <đường dẫn>/tools/backup.sh
 
 Thử khôi phục: `tools/restore_test.sh <file db_*.sql.gz> <tên DB mới>`. Trên cPanel phải tạo DB qua giao diện, nên script này dùng cho máy local hoặc staging.
+
+## Đơn web trừ kho (23/12/2026)
+
+- Xác nhận đơn (hoặc chuyển thẳng sang Đang giao, Đã mua) thì trừ tồn kho một lần, có phiếu XK ghi "Đơn web #...". Thiếu tồn thì báo lỗi, đơn giữ nguyên.
+- Hủy đơn hoặc đưa về Chờ xử lý: tự nhập lại kho (phiếu NK). Hoàn tiền: chỉ cộng tồn khi chọn "Đã nhận lại".
+- Kinh doanh xem và xử lý được đơn web. Hoàn tiền vẫn chỉ CEO.
+- DB: `docs/agrimac/production_web_2026-12-23.sql` (thêm cột `stock_voucher.market_order_id`), phải có trước khi chép mã mới. Hoàn tác: file `_rollback.sql` cùng tên, sau khi chép lại mã cũ.
+- Kiểm tra lại: `tests/dot-3/cart_order.php` (40 ca), chạy trên DB bản sao.

@@ -4,7 +4,7 @@
 /* @var $orders array */
 /* @var $products array */
 /* @var $carriers array nhà xe */
-/* @var $market array|null đơn hàng sàn 1kho (chỉ Admin) */
+/* @var $market array|null đơn hàng sàn 1kho (CEO, Kinh doanh) */
 
 use yii\web\View;
 use backend\assets\AgrimacAsset;

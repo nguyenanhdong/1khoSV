@@ -302,6 +302,15 @@ class AgrimacRepo
     }
 
     /** Toàn bộ thông tin một đơn sàn: khách, địa chỉ giao, sản phẩm, thanh toán, voucher, đại lý, huỷ, hoàn tiền. */
+    /** Số lượng đơn web đang giữ khỏi kho, theo phiếu xuất trừ phiếu nhập lại. @return array [product_id => số lượng > 0] */
+    public static function marketOrderHeld($id)
+    {
+        $rows = (new Query())->select(['i.item_id', 'n' => "SUM(IF(v.type = 'export', i.qty, -i.qty))"])
+            ->from(['v' => 'stock_voucher'])->innerJoin(['i' => 'stock_voucher_item'], 'i.voucher_id = v.id')
+            ->where(['v.market_order_id' => (int)$id, 'i.item_type' => 'product'])->groupBy('i.item_id')->all();
+        return array_filter(array_map('intval', array_column($rows, 'n', 'item_id')), function ($n) { return $n > 0; });
+    }
+
     public static function marketOrder($id)
     {
         $o = self::marketOrderQuery()->select([
@@ -370,6 +379,8 @@ class AgrimacRepo
                 'reason' => (string)$o['reason_cancel'],
                 'at' => self::vnDate($o['time_cancel'], true),
             ] : null,
+            'stockHeld' => array_sum(self::marketOrderHeld($o['id'])),
+            'vouchers'  => (new Query())->select('code')->from('stock_voucher')->where(['market_order_id' => (int)$o['id']])->orderBy('id')->column(),
             'refunds'   => array_map(function ($r) {
                 return [
                     'id' => (int)$r['id'], 'amount' => (int)$r['price_refund'],
@@ -1045,7 +1056,7 @@ class AgrimacRepo
     {
         $rows = (new Query())->select([
             'v.code', 'v.type', 'v.reason', 'v.note', 'v.created_at', 'i.item_type', 'i.qty', 'i.unit_price',
-            'item' => 'COALESCE(p.name, pt.name)', 'supplier' => 's.name', 'order_code' => 'o.code',
+            'item' => 'COALESCE(p.name, pt.name)', 'supplier' => 's.name', 'order_code' => 'o.code', 'v.market_order_id',
         ])->from('stock_voucher v')->innerJoin('stock_voucher_item i', 'i.voucher_id = v.id')
             ->leftJoin('product p', "i.item_type = 'product' AND p.id = i.item_id")
             ->leftJoin('part pt', "i.item_type = 'part' AND pt.id = i.item_id")
@@ -1054,7 +1065,7 @@ class AgrimacRepo
         return array_map(function ($r) {
             return [
                 'id' => $r['code'], 'type' => $r['type'] === 'import' ? 'import' : 'export', 'itemType' => $r['item_type'], 'prod' => $r['item'],
-                'qty' => (int)$r['qty'], 'ref' => $r['supplier'] ?: ($r['order_code'] ?: '—'), 'date' => self::vnDate($r['created_at']),
+                'qty' => (int)$r['qty'], 'ref' => $r['supplier'] ?: ($r['order_code'] ?: ($r['market_order_id'] ? 'Đơn web #' . $r['market_order_id'] : '—')), 'date' => self::vnDate($r['created_at']),
                 'price' => (int)$r['unit_price'], 'reason' => $r['reason'] === 'purchase' ? null : $r['reason'], 'note' => $r['note'],
             ];
         }, $rows);

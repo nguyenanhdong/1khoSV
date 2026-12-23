@@ -20,8 +20,8 @@
 
 <IfModule mod_headers.c>
     # Header bảo mật cho file tĩnh; trang PHP do common/components/SecurityHeaders gửi
-    Header setifempty X-Content-Type-Options "nosniff"
-    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header set X-Content-Type-Options "nosniff"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
 # Cache file tĩnh: ảnh, font, video 30 ngày; css/js 7 ngày (link có ?v=)

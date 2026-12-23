@@ -100,7 +100,7 @@ class GptSchema
         'dealer_order_log.order_id → dealer_order.id; employee_id → employee.id',
         'dealer_ledger.dealer_id → dealer.id; order_id → dealer_order.id', 'dealer.province_id → province.id; sale_id → employee.id',
         'commission.order_id → dealer_order.id; employee_id → employee.id',
-        'stock_voucher.supplier_id → supplier.id; order_id → dealer_order.id',
+        'stock_voucher.supplier_id → supplier.id; order_id → dealer_order.id; market_order_id → order.id (đơn web)',
         'stock_voucher_item.voucher_id → stock_voucher.id; item_id → product.id hoặc part.id theo item_type',
         'supplier_ledger.supplier_id → supplier.id; voucher_id → stock_voucher.id; payment_id → supplier_payment.id; return_id → supplier_return.id',
         'supplier_return_item.return_id → supplier_return.id', 'product.category_id → category.id; product.supplier_id → supplier.id',

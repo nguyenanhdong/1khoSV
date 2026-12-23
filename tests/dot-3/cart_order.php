@@ -30,4 +30,32 @@ foreach (['sản phẩm từ CMS (không đại lý)' => 0, 'sản phẩm có m�
     [$c, $b] = $req("$cms/agrimac/lookup?type=market-orders", 'admin'); $ok("$label: hiện trong CMS", $c === 200 && in_array($o['id'], array_column(json_decode($b, true)['rows'] ?? json_decode($b, true)['data']['rows'] ?? [], 'id')), $b);
     foreach ([1, 2, 3] as $s) { [$c, $b] = $req("$cms/agrimac/api", 'admin', ['op' => 'market.status', 'data' => ['id' => $o['id'], 'status' => $s]]); $ok("$label: CMS chuyển bước $s", $c === 200 && $one("select status from `order` where id={$o['id']}")['status'] == $s, $b); }
 }
+
+/* ---- Tồn kho theo trạng thái đơn, quyền Kinh doanh ---- */
+$id = $o['id']; $pid = $p['id'];
+$stock = function () use ($one, &$pid) { return (int)$one("select quantity_in_stock q from product where id=$pid")['q']; };
+$set = function ($s, $as = 'hai.nv', $x = []) use ($req, $cms, &$id) { [$c, $b] = $req("$cms/agrimac/api", $as, ['op' => 'market.status', 'data' => $x + ['id' => $id, 'status' => $s, 'note' => 'kiểm thử']]); $j = json_decode($b, true); return [$c === 200 && !empty($j['status']), $b]; };
+$start = (int)$p['quantity_in_stock'];
+$ok('Qua 3 bước chỉ trừ kho một lần', $stock() === $start - 2, $stock() . " / $start");
+$v = $one("select v.*, i.qty, i.stock_after, i.unit_price from stock_voucher v join stock_voucher_item i on i.voucher_id=v.id where v.market_order_id=$id");
+$ok('Phiếu xuất đúng số lượng, tồn sau, lý do', $v && $v['type'] === 'export' && $v['reason'] === 'sale' && $v['qty'] == 2 && $v['stock_after'] == $start - 2 && !$v['order_id'], json_encode($v));
+[$r, $b] = $set(4); $ok('Kinh doanh không chuyển được sang Hoàn tiền', !$r && $one("select status s from `order` where id=$id")['s'] == 3, $b);
+[$r, $b] = $set(4, 'admin'); $ok('CEO hoàn tiền: chưa về hàng thì không cộng tồn', $r && $stock() === $start - 2, $b);
+[$r, $b] = $set(4, 'hai.nv', ['restock' => 1]); $ok('Đã nhận lại hàng: cộng tồn', $r && $stock() === $start, $b);
+[$r, $b] = $set(4, 'hai.nv', ['restock' => 1]); $ok('Bấm lại không cộng lần hai', $r && $stock() === $start, $b);
+[$r, $b] = $set(1); $ok('Kinh doanh xác nhận được, trừ kho', $r && $stock() === $start - 2, $b);
+[$r, $b] = $set(5); $ok('Hủy đơn: nhập lại kho', $r && $stock() === $start, $b);
+[$r, $b] = $set(5); $ok('Hủy lần nữa không cộng thêm', $r && $stock() === $start, $b);
+[$r, $b] = $set(2); $ok('Mở lại đơn: trừ kho lại', $r && $stock() === $start - 2, $b);
+[$r, $b] = $set(0); $ok('Đưa về chờ xử lý: nhập lại kho', $r && $stock() === $start, $b);
+$pdo->exec("update product set quantity_in_stock=1 where id=$pid"); $vc = $one('select count(*) n from stock_voucher')['n'];
+[$r, $b] = $set(1); $ok('Thiếu tồn: báo lỗi, đơn và phiếu kho giữ nguyên', !$r && strpos(json_encode(json_decode($b), JSON_UNESCAPED_UNICODE), 'Không đủ tồn kho') !== false && $stock() === 1 && $one("select status s from `order` where id=$id")['s'] == 0 && $one('select count(*) n from stock_voucher')['n'] == $vc, $b);
+$pdo->exec("update product set quantity_in_stock=$start, status=0 where id=$pid");
+[$r, $b] = $set(1); $ok('Sản phẩm đã ẩn sau khi đặt vẫn xác nhận được', $r && $stock() === $start - 2, $b);
+[, $b] = $req("$web/info/cancel-order", $u, ['id' => $id]); $ok('Khách không hủy được đơn đã xác nhận', $one("select status s from `order` where id=$id")['s'] == 1 && $stock() === $start - 2, $b);
+$set(0); [, $b] = $req("$web/info/cancel-order", $u, ['id' => $id]); $ok('Khách hủy được đơn chờ xử lý, tồn không đổi', $one("select status s, type_cancel t from `order` where id=$id") == ['s' => 5, 't' => 1] && $stock() === $start, $b);
+[$c, $b] = $req("$cms/agrimac/orders", 'hai.nv'); $ok('Kinh doanh thấy tab đơn web, không có quyền hoàn tiền', $c === 200 && strpos($b, 'data-scope="market"') && strpos($b, '"canRefund":false'), $b);
+[$c, $b] = $req("$cms/agrimac/lookup?type=market-order&id=$id", 'hai.nv'); $ok('Kinh doanh xem được chi tiết đơn', $c === 200 && !empty(json_decode($b, true)['row']['vouchers']), $b);
+foreach (['tuan.tm' => 'Kho vận', 'loi.nt' => 'Lắp ráp'] as $as => $l) { [$c] = $req("$cms/agrimac/lookup?type=market-order&id=$id", $as); $ok("$l không xem được đơn web", $c === 403, $c); }
+[$c, $b] = $req("$cms/agrimac/inventory", 'admin'); $ok('Trang kho ghi rõ đơn web', $c === 200 && strpos($b, "web #$id") !== false, $b);
 echo "\n$n trường hợp, $bad sai\n"; exit($bad ? 1 : 0);

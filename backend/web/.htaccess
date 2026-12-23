@@ -14,8 +14,8 @@ RewriteRule . /index.php
 <IfModule mod_headers.c>
     # Không mở CORS ở đây: API di động dùng danh sách cho phép trong params corsOrigins (common/config/params.php)
     # Header bảo mật cho file tĩnh; trang PHP do common/components/SecurityHeaders gửi (gồm X-Frame-Options, CSP, HSTS)
-    Header setifempty X-Content-Type-Options "nosniff"
-    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header set X-Content-Type-Options "nosniff"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
 # Cache file tĩnh: ảnh, font, video 1 năm (ảnh tải lên có tên riêng, không ghi đè); css/js 7 ngày (link có ?v=)

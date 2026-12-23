@@ -425,11 +425,13 @@ class Order extends \yii\db\ActiveRecord
         $reasons = [1 => 'Khách hàng tự huỷ', 2 => 'Đại lý huỷ', 3 => '1KHO huỷ'];
         $reason_cancel = $reasons[$type_cancel] ?? '';
 
-        $model->status = self::STATUS_CANCEL;
-        $model->type_cancel = $type_cancel;
-        $model->reason_cancel = $reason_cancel;
-        $model->time_cancel   = date('Y-m-d H:i:s');
-        $model->save(false);
+        // Kèm điều kiện trạng thái: CMS có thể vừa xác nhận (và trừ kho) đơn này
+        $done = self::updateAll([
+            'status' => self::STATUS_CANCEL, 'type_cancel' => $type_cancel, 'reason_cancel' => $reason_cancel, 'time_cancel' => date('Y-m-d H:i:s'),
+        ], ['id' => $model->id, 'status' => self::STATUS_PENDING]);
+        if (!$done) {
+            return ['status' => false, 'message' => 'Đơn hàng đã được xử lý. Không thể huỷ'];
+        }
 
         return [
             'status' => true,

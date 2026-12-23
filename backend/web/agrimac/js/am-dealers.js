@@ -29,7 +29,7 @@
     }
 
     function renderRows() {
-        $('#am-dealer-rows').html(dealers.map(function (d, i) {
+        $('#am-dealer-rows').html(!dealers.length ? '<tr><td colspan="10" class="am-empty" style="padding:30px">Chưa có đại lý nào</td></tr>' : dealers.map(function (d, i) {
             var over = d.debt > d.limit, lv = levels[d.level] || { color: '#6b7280', bg: '#f1f5f9' }, sel = d.id === state.selected;
             return '<tr class="am-clickable" data-id="' + d.id + '" style="background:' + (sel ? '#fffbeb' : (i % 2 === 0 ? '#fff' : '#fafafa')) + '">' +
                 '<td style="color:#9ca3af;font-size:11px">' + d.id + '</td>' +
