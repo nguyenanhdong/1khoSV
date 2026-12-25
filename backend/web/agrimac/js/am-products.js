@@ -279,6 +279,13 @@
         $form.find('.am-field').removeClass('has-error').find('.am-field-error').text('');
     }
 
+    /** Ảnh xem trước của ô "Ảnh chia sẻ mạng xã hội" */
+    function renderOgPreview() {
+        var url = $.trim($('#am-product-form [name="ogImage"]').val()), $box = $('#am-product-form [data-og-preview]');
+        var ok = /^(\/uploads\/|https:\/\/)\S+$/.test(url);
+        $box.toggleClass('am-hidden', !ok).find('img').attr('src', ok ? url : '');
+    }
+
     function setError($form, name, msg) {
         $form.find('[name="' + name + '"]').closest('.am-field').addClass('has-error').find('.am-field-error').text(msg);
     }
@@ -402,6 +409,7 @@
             $f.find('[name="unit"]').val('Cái');
         }
         $f.find('[name="slug"]').prop('readonly', !!(p && p.slugLocked));
+        renderOgPreview();
         $('#am-brand-list').html((cfg.brands || []).map(function (b) { return '<option value="' + AM.esc(b) + '">'; }).join(''));
         renderCounters();
         pmBom = ((p && boms[p.name]) || []).map(function (b) { return { id: b.id, qty: b.qty }; });
@@ -566,6 +574,21 @@
             });
             $t.val(lines.join('\n')).trigger('focus');
         }).on('click', '[data-doc-upload]', function (e) { e.preventDefault(); $('#am-pm-doc').val('').trigger('click'); });
+        $('#am-product-form').on('click', '[data-og-upload]', function (e) { e.preventDefault(); $('#am-pm-og').val('').trigger('click'); })
+            .on('input change', '[name="ogImage"]', renderOgPreview);
+        $('#am-pm-og').on('change', function () {
+            var file = this.files[0], $f = $('#am-product-form'), $btn = $f.find('[data-og-upload]'), fd = new FormData();
+            if (!file) return;
+            fd.append('file', file);
+            $btn.prop('disabled', true).text('Đang tải...');
+            $.ajax({ url: cfg.uploadUrl, type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' }).done(function (res) {
+                if (!res || !res.status) return setError($f, 'ogImage', (res && res.message) || 'Tải ảnh thất bại');
+                $f.find('[name="ogImage"]').val(res.url).trigger('input');
+                $f.find('[name="ogImage"]').closest('.am-field').removeClass('has-error').find('.am-field-error').text('');
+                if (res.width && res.height && (res.width < 600 || res.height < 315)) AM.toast('⚠ Ảnh hơi nhỏ (' + res.width + '×' + res.height + '), nên dùng 1200×630', false);
+            }).fail(function (x) { setError($f, 'ogImage', 'Tải ảnh thất bại (HTTP ' + x.status + ')'); })
+              .always(function () { $btn.prop('disabled', false).text('+ Tải ảnh lên'); });
+        });
         $('#am-pm-doc').on('change', function () {
             var file = this.files[0], $f = $('#am-product-form'), fd = new FormData();
             if (!file) return;
