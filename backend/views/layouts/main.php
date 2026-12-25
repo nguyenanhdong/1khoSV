@@ -819,7 +819,7 @@ $user = Yii::$app->user->identity;
         <script src="/js/statistics/flot/flot.bundle.js"></script>
         <?php } ?>
         <script src="/js/formplugins/bootstrap-datepicker/bootstrap-datepicker.js"></script>
-        <script src="https://cdn.tiny.cloud/1/j8mi27n4mciy3k3mjx8jsc0rmc0yjb68sv7hvxuxejxnxfz3/tinymce/5/tinymce.min.js" referrerpolicy="origin"></script>
+        <script src="https://cdn.jsdelivr.net/npm/tinymce@5.10.9/tinymce.min.js"></script>
         <script type="text/javascript">
             jQuery(document).ready(function(){
                 window.onload = function() {

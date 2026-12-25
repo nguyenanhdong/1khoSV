@@ -79,7 +79,7 @@ $subtitle = $breadcrumbs['description_page'] ?? null;
 <script src="/js/app.bundle.js"></script>
 <script src="/assets/global/plugins/select2/select2.min.js"></script>
 <script src="/js/formplugins/bootstrap-datepicker/bootstrap-datepicker.js"></script>
-<script src="https://cdn.tiny.cloud/1/j8mi27n4mciy3k3mjx8jsc0rmc0yjb68sv7hvxuxejxnxfz3/tinymce/5/tinymce.min.js" referrerpolicy="origin"></script>
+<script src="https://cdn.jsdelivr.net/npm/tinymce@5.10.9/tinymce.min.js"></script>
 <script>
     function addCommas(str) {
         return str.toString().replace(/,/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
