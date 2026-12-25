@@ -38,6 +38,9 @@
         var total = 0;
         $.each(state.counts, function (k, n) { total += +n || 0; });
         $('#am-market-total').text(total);
+        // Số đỏ "chờ xử lý" ở tab và menu Đơn hàng
+        var pending = +state.counts[0] || 0;
+        $('[data-market-pending]').text(pending > 99 ? '99+' : pending).attr('title', pending + ' đơn sàn 1kho đang chờ xử lý').toggle(pending > 0);
         var allOn = state.status === '';
         var html = '<button class="am-filter" data-mstatus="" style="' +
             (allOn ? 'border-color:#0f2027;background:#0f2027;color:#fbbf24' : '') + '">Tất cả (' + total + ')</button>';

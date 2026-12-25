@@ -231,6 +231,12 @@ class AgrimacRepo
             ->leftJoin(['v' => 'voucher'], 'v.id = o.voucher_id AND o.voucher_id > 0');
     }
 
+    /** Số đơn sàn 1kho đang chờ xử lý (trạng thái 0): huy hiệu đỏ ở menu Đơn hàng */
+    public static function marketPendingCount()
+    {
+        return (int)(new Query())->from('order')->where(['status' => 0])->count();
+    }
+
     public static function marketOrderCounts()
     {
         $rows = (new Query())->select(['status', 'n' => 'COUNT(*)'])->from('order')->groupBy('status')->all();

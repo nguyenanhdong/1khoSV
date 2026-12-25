@@ -48,6 +48,8 @@ $lastLogin = !empty($identity->last_login) ? date('H:i d/m', strtotime($identity
     // Quản trị website (banner, chuyên mục sàn, voucher, thông báo, nội dung) chỉ thuộc vai trò CEO
     $canLegacy = AgrimacAuth::canUseLegacy() && $role === 'admin';
     $agrimacMenu = D::menuFor($role);
+    // Đơn sàn 1kho chờ xử lý: số đỏ cạnh menu Đơn hàng (CEO, Kinh doanh)
+    $marketPending = isset($agrimacMenu['orders']) && D::canMarketOrders($role) ? \backend\components\AgrimacRepo::marketPendingCount() : 0;
     ?>
     <nav class="am-nav">
         <?php foreach ($agrimacMenu as $id => $item): ?>
@@ -59,6 +61,9 @@ $lastLogin = !empty($identity->last_login) ? date('H:i d/m', strtotime($identity
             <a href="<?= Url::to(['/agrimac/' . $id]) ?>" class="am-nav-item <?= $id === $page ? 'active' : '' ?>">
                 <span class="am-nav-icon"><?= $item['icon'] ?></span>
                 <span><?= Html::encode($item['label']) ?></span>
+                <?php if ($id === 'orders' && $marketPending > 0): ?>
+                    <span class="am-nav-badge" data-market-pending title="<?= $marketPending ?> đơn sàn 1kho đang chờ xử lý"><?= $marketPending > 99 ? '99+' : $marketPending ?></span>
+                <?php endif; ?>
             </a>
         <?php endforeach; ?>
 

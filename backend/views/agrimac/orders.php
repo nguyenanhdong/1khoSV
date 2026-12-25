@@ -23,7 +23,7 @@ $canPrice = \backend\components\AgrimacData::canSeePrice($this->params['amRole']
 <?php if ($market): ?>
 <div class="am-tabs" id="am-order-scope">
     <button type="button" class="am-tab active" data-scope="dealer">📋 Đơn hàng (<?= count($orders) ?>)</button>
-    <button type="button" class="am-tab" data-scope="market">🛒 Đơn sàn 1kho (<span id="am-market-total"><?= array_sum($market['counts']) ?></span>)</button>
+    <button type="button" class="am-tab" data-scope="market">🛒 Đơn sàn 1kho (<span id="am-market-total"><?= array_sum($market['counts']) ?></span>)<?php $pending = (int)($market['counts'][0] ?? 0); ?><span class="am-tab-badge" data-market-pending title="Đơn đang chờ xử lý"<?= $pending ? '' : ' style="display:none"' ?>><?= $pending ?></span></button>
 </div>
 <?php endif; ?>
 
