@@ -69,7 +69,7 @@ AppAsset::register($this);
         <!-- <div id="fb-root"></div> <div id="fb-customer-chat" class="fb-customerchat"></div> <script> var chatbox = document.getElementById('fb-customer-chat'); chatbox.setAttribute("page_id", "PAGE-ID"); chatbox.setAttribute("attribution", "biz_inbox"); </script> <script> window.fbAsyncInit = function() { FB.init({ xfbml : true, version : 'API-VERSION' }); }; (function(d, s, id) { var js, fjs = d.getElementsByTagName(s)[0]; if (d.getElementById(id)) return; js = d.createElement(s); js.id = id; js.src = 'https://connect.facebook.net/en_US/sdk/xfbml.customerchat.js'; fjs.parentNode.insertBefore(js, fjs); }(document, 'script', 'facebook-jssdk')); </script>  -->
             
         <?php /* Google Analytics chỉ tải sau khi khách đồng ý cookie (xem /js/consent.js) */ ?>
-        <script src="/js/consent.js?v=<?= @filemtime(Yii::getAlias('@webroot/js/consent.js')) ?>" data-ga="G-GNSZR91JYF" defer></script>
+        <script src="/js/consent.js?v=<?= @filemtime(Yii::getAlias('@webroot/js/consent.js')) ?>" data-ga="G-LTDEG12JGJ" defer></script>
 
         <!-- google console -->
         <meta name="google-site-verification" content="FVlFTqz1IswBaovc_sbB6PEvICkpGxmt35msFsDpvNw" />
