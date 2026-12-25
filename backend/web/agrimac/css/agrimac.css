@@ -158,6 +158,8 @@ a { text-decoration: none; }
 .am-pm-preview { margin-top: 14px; }
 .am-pm-preview:empty { display: none; }
 .am-card-actions { display: flex; gap: 5px; }
+.am-product-card { transition: box-shadow .15s, transform .15s; }
+.am-product-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.12); transform: translateY(-2px); }
 .am-field-hint:empty { display: none; }
 
 /* ---------- Ảnh sản phẩm ---------- */

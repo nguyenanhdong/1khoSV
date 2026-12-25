@@ -876,7 +876,7 @@ $(document).on('click','.see_more_product_history', function(){
 
 
 function formatNumber(number) {
-  return Number(number || 0).toLocaleString('vi-VN');
+  return Math.round(Number(number) || 0).toLocaleString('vi-VN') + 'đ';
 }
 
 

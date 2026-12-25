@@ -17,7 +17,7 @@ class HelperController extends Controller
         if (!is_numeric($price)) {
             return "Invalid amount";
         }
-        return number_format($price, 0, ',', '.');
+        return number_format($price, 0, ',', '.') . 'đ';
     }
     /** Giá hiện trên thẻ / trang sản phẩm: 0 = sản phẩm cần báo giá riêng */
     public static function priceText($price)

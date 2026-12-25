@@ -44,7 +44,7 @@ $situations = [1 => 'Đã nhận hàng nhưng hàng có vấn đề', 2 => 'Chư
                     <div>
                         <span><?= Html::encode($r['product_name'] ?: 'Đơn #' . $r['order_id']) ?> · Đơn #<?= (int)$r['order_id'] ?></span>
                         <p><?= Html::encode($situations[(int)$r['type_situation']] ?? '') ?> — <?= Html::encode($r['reason']) ?></p>
-                        <p>Số tiền hoàn: <strong><?= HelperController::formatPrice($r['price_refund']) ?>đ</strong> ·
+                        <p>Số tiền hoàn: <strong><?= HelperController::formatPrice($r['price_refund']) ?></strong> ·
                             Trạng thái: <strong style="color:<?= $st[1] ?>"><?= $st[0] ?></strong>
                             <?= (int)$r['status'] === OrderRefund::STATUS_REJECT && $r['reason_cancel'] ? ' (' . Html::encode($r['reason_cancel']) . ')' : '' ?></p>
                         <p class="color-gray" style="font-size:12px">Gửi lúc <?= date('H:i d/m/Y', strtotime($r['created_at'])) ?><?= $r['time_process'] ? ' · Xử lý lúc ' . date('H:i d/m/Y', strtotime($r['time_process'])) : '' ?></p>

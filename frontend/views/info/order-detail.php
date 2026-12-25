@@ -167,7 +167,7 @@ $canReview = (int)$order->status === Order::STATUS_PURCHASED && !(int)$order->is
                     <label for="refund_note"><strong>Mô tả thêm</strong> (không bắt buộc)</label>
                     <textarea id="refund_note" name="note" class="form-control" rows="3" maxlength="400" placeholder="Mô tả tình trạng sản phẩm, thời điểm nhận hàng…"></textarea>
                 </div>
-                <p class="color-gray" style="font-size:13px">Số tiền hoàn dự kiến: <strong><?= HelperController::formatPrice($data['pay_info']['total_price'] - $data['pay_info']['fee_ship']) ?>đ</strong> (không gồm phí ship). Voucher đã dùng có thể không được hoàn lại.</p>
+                <p class="color-gray" style="font-size:13px">Số tiền hoàn dự kiến: <strong><?= HelperController::formatPrice($data['pay_info']['total_price'] - $data['pay_info']['fee_ship']) ?></strong> (không gồm phí ship). Voucher đã dùng có thể không được hoàn lại.</p>
                 <button type="submit" class="btn_action btn-orange flex-center w-100">Gửi yêu cầu</button>
             </form>
         </div>

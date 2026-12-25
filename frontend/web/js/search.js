@@ -52,7 +52,7 @@
                 return '<a class="search_suggest_item" href="' + esc(it.url) + '">' +
                     '<img src="' + esc(it.image || '/images/icon/logo.svg') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/images/icon/logo.svg\'">' +
                     '<span class="search_suggest_info"><span class="search_suggest_name">' + highlight(it.name, q) + '</span>' +
-                    '<span class="search_suggest_price">' + esc(it.price) + 'đ' + (it.priceOld ? ' <s>' + esc(it.priceOld) + 'đ</s>' : '') + '</span></span></a>';
+                    '<span class="search_suggest_price">' + esc(it.price) + (it.priceOld ? ' <s>' + esc(it.priceOld) + '</s>' : '') + '</span></span></a>';
             }).join('');
             if (res.total > res.items.length) {
                 html += '<a class="search_suggest_more" href="' + esc(res.moreUrl) + '">Xem tất cả ' + res.total.toLocaleString('vi-VN') + ' kết quả cho "' + esc(q) + '"</a>';

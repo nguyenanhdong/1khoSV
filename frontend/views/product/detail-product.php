@@ -173,7 +173,14 @@ $fileUrl = function ($url) { return strpos($url, '/') === 0 ? Yii::$app->params[
     <section class="product_description">
         <h2>Mô tả sản phẩm</h2>
         <div class="product_desc_content">
-            <?= $product['product_info']['description'] ?>
+            <?php
+            // Mô tả nhập ở CMS là văn bản thuần (textarea): giữ nguyên xuống dòng như lúc nhập.
+            // Mô tả cũ soạn bằng trình soạn thảo HTML thì lọc rồi hiển thị như cũ.
+            $desc = (string)$product['product_info']['description'];
+            echo preg_match('/<[a-z\/][^>]*>/i', $desc)
+                ? \frontend\components\HtmlSafe::clean($desc)
+                : nl2br(Html::encode(trim($desc)));
+            ?>
         </div>
     </section>
     <?php if ($specs): ?>

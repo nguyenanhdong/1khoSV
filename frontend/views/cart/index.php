@@ -122,19 +122,19 @@ $bank = SiteInfo::bank();
                 <div class="info_payment d-flex flex-column">
                     <div>
                         <p>Giá</p>
-                        <span class="price_order">0</span>
+                        <span class="price_order">0đ</span>
                     </div>
                     <div>
                         <p>Phí ship</p>
-                        <span class="fee_ship">0</span>
+                        <span class="fee_ship">0đ</span>
                     </div>
                     <div class="voucher_deduct_row" style="display:none">
                         <p>Giảm voucher</p>
-                        <span class="voucher_deduct">0</span>
+                        <span class="voucher_deduct">0đ</span>
                     </div>
                     <div>
                         <p>Tổng</p>
-                        <span class="total_price_order">0</span>
+                        <span class="total_price_order">0đ</span>
                     </div>
                     <button id="submit_order" class="btn_action btn-orange btn_order flex-center">ĐẶT HÀNG</button>
                 </div>

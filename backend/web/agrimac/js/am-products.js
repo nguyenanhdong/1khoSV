@@ -64,7 +64,7 @@
         $('#am-product-grid').html(list.map(function (p) {
             var out = p.stock === 0, cat = byId(categories, p.catId), sup = byId(suppliers, p.supId);
             var stockText = out ? '⚠ Hết hàng' : 'Còn ' + p.stock + ' chiếc', cover = (p.images || [])[0];
-            return '<div class="am-card" style="overflow:hidden;border:1.5px solid ' + (out ? '#fecaca' : 'transparent') + '">' +
+            return '<div class="am-card am-product-card" data-card="' + AM.esc(p.id) + '" title="Xem chi tiết" style="cursor:pointer;overflow:hidden;border:1.5px solid ' + (out ? '#fecaca' : 'transparent') + '">' +
                 (cover
                     ? '<div style="position:relative"><img class="am-product-thumb" src="' + AM.esc(cover) + '" alt="' + AM.esc(p.name) + '" loading="lazy" onerror="this.onerror=null;this.src=AM.NO_IMAGE">' +
                       '<span style="position:absolute;left:8px;top:8px;background:' + (out ? '#fee2e2' : 'rgba(15,32,39,.8)') + ';color:' + (out ? '#ef4444' : '#fbbf24') +
@@ -589,6 +589,11 @@
             });
         }
         $('#am-product-grid').on('click', '[data-edit]', function () { openProductForm($(this).data('edit')); })
+            // Bấm vào bất kỳ chỗ nào trên thẻ (trừ các nút) → mở chi tiết sản phẩm
+            .on('click', '[data-card]', function (e) {
+                if ($(e.target).closest('button, a, input, select, textarea').length) return;
+                openProductForm($(this).data('card'));
+            })
             .on('click', '[data-bom-edit]', function () { openBomForm(byId(products, $(this).data('bom-edit'))); });
         $('[data-action="new-category"]').on('click', function () {
             var $f = $('#am-category-form');
