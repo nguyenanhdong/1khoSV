@@ -115,3 +115,8 @@ body.am-legacy-body .am-role-select option { background: #0f2027; }
 #am-cat-modal .am-cat-img { display: flex; gap: 14px; align-items: flex-start; }
 #am-cat-modal .am-cat-img img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; border: 1.5px solid #e5e7eb; }
 #am-cat-modal label.am-btn { color: #fbbf24; font-size: 11px; }
+
+/* Điện thoại: chỉ giữ huy hiệu vai trò để tiêu đề trang không bị cắt */
+@media (max-width: 820px) {
+    body.am-legacy-body .am-topbar-right .am-pill:not(:last-child) { display: none; }
+}

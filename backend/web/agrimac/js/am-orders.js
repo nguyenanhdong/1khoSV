@@ -354,19 +354,19 @@
         var picker = AM.pickerHtml('line_item', kind === 'parts' ? 'parts' : 'products', '', '', kind === 'parts' ? 'Gõ tên / mã linh kiện...' : 'Gõ tên / mã sản phẩm...');
         return '<tr data-line data-auto="1" data-kind="' + (kind === 'parts' ? 'part' : 'product') + '">' +
             // Đơn bán: mỗi dòng là máy hoặc linh kiện lẻ
-            (kind === 'new' ? '<td style="width:112px"><select class="am-input" data-line-kind><option value="product">🚜 Máy</option><option value="part">🔩 Linh kiện</option></select></td>' : '') +
-            '<td style="min-width:200px">' + picker + '</td>' +
-            '<td style="width:74px"><input type="number" class="am-input" data-line-qty min="1" value="1"></td>' +
-            (kind === 'new' ? '<td style="width:130px"><input ' + AM.MONEY_ATTRS + ' class="am-input am-money" data-line-price placeholder="Đơn giá"><div data-line-note style="font-size:10px;margin-top:3px;line-height:1.3"></div></td>' +
-                '<td style="width:150px">' + discHtml('line-disc') + '</td>' +
-                '<td style="width:96px;text-align:right;font-weight:700;font-size:12px" data-line-total>—</td>' : '') +
-            '<td style="width:30px"><button type="button" class="am-line-del" data-line-del title="Xoá dòng">✕</button></td></tr>';
+            (kind === 'new' ? '<td class="lx-k" data-label="Loại" style="width:112px"><select class="am-input" data-line-kind><option value="product">🚜 Máy</option><option value="part">🔩 Linh kiện</option></select></td>' : '') +
+            '<td class="lx-i" data-label="' + (kind === 'parts' ? 'Linh kiện' : 'Sản phẩm') + '" style="min-width:200px">' + picker + '</td>' +
+            '<td class="lx-q" data-label="Số lượng" style="width:74px"><input type="number" class="am-input" data-line-qty min="1" value="1"></td>' +
+            (kind === 'new' ? '<td class="lx-p" data-label="Đơn giá (đ)" style="width:130px"><input ' + AM.MONEY_ATTRS + ' class="am-input am-money" data-line-price placeholder="Đơn giá"><div data-line-note style="font-size:10px;margin-top:3px;line-height:1.3"></div></td>' +
+                '<td class="lx-d" data-label="Chiết khấu" style="width:150px">' + discHtml('line-disc') + '</td>' +
+                '<td class="lx-t" data-label="Thành tiền" style="width:96px;text-align:right;font-weight:700;font-size:12px" data-line-total>—</td>' : '') +
+            '<td class="lx-a" style="width:30px"><button type="button" class="am-line-del" data-line-del title="Xoá dòng">✕</button></td></tr>';
     }
 
     function partRow(code, name, qty) {
-        return '<tr data-line><td style="min-width:240px">' + AM.pickerHtml('line_item', 'parts', code, code ? name + ' (' + code + ')' : '', 'Gõ tên / mã linh kiện...') + '</td>' +
-            '<td style="width:80px"><input type="number" class="am-input" data-line-qty min="1" value="' + (qty || 1) + '"></td>' +
-            '<td style="width:30px"><button type="button" class="am-line-del" data-line-del title="Xoá dòng">✕</button></td></tr>';
+        return '<tr data-line><td class="lx-i" data-label="Linh kiện" style="min-width:240px">' + AM.pickerHtml('line_item', 'parts', code, code ? name + ' (' + code + ')' : '', 'Gõ tên / mã linh kiện...') + '</td>' +
+            '<td class="lx-q" data-label="Số lượng" style="width:80px"><input type="number" class="am-input" data-line-qty min="1" value="' + (qty || 1) + '"></td>' +
+            '<td class="lx-a" style="width:30px"><button type="button" class="am-line-del" data-line-del title="Xoá dòng">✕</button></td></tr>';
     }
 
     function linesEditor(kind) {

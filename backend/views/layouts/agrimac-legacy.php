@@ -45,9 +45,12 @@ $subtitle = $breadcrumbs['description_page'] ?? null;
 <div class="am-app">
     <?= $this->render('agrimac/_sidebar', ['role' => $role, 'page' => null, 'legacy' => $controller, 'canSwitch' => AgrimacAuth::isSuperAdmin()]) ?>
 
+    <div class="am-nav-backdrop"></div>
+
     <div class="am-main">
         <header class="am-topbar">
-            <div>
+            <button type="button" class="am-nav-toggle" aria-label="Menu">☰</button>
+            <div style="flex:1;min-width:0">
                 <div class="am-topbar-title"><?= $menu['icon'] . ' ' . Html::encode($this->title ?: $menu['label']) ?></div>
             </div>
             <div class="am-topbar-right">
@@ -85,6 +88,10 @@ $subtitle = $breadcrumbs['description_page'] ?? null;
         return str.toString().replace(/,/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     }
     jQuery(function ($) {
+        // Menu trên điện thoại (cùng lớp CSS với layout agrimac.php). Gắn thẳng vào nút, không dùng data-action
+        // vì app.bundle.js của SmartAdmin bắt và chặn mọi click [data-action].
+        $('.am-nav-toggle').on('click', function () { $('body').toggleClass('am-nav-open'); });
+        $('.am-nav-backdrop').on('click', function () { $('body').removeClass('am-nav-open'); });
         $('#am-role-select').on('change', function () {
             window.location.href = $(this).data('url') + '?role=' + encodeURIComponent(this.value);
         });

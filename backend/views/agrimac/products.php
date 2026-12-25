@@ -34,10 +34,10 @@ $field = function ($label, $input, $full = false, $hint = '') {
         . ($hint ? '<div class="am-field-hint">' . $hint . '</div>' : '') . '<div class="am-field-error"></div></div>';
 };
 ?>
-<div style="display:flex;gap:14px">
-    <div style="width:200px;flex-shrink:0">
+<div class="am-prod-layout" style="display:flex;gap:14px">
+    <div class="am-prod-cats" style="width:200px;flex-shrink:0">
         <div class="am-card" style="overflow:hidden">
-            <div style="padding:12px 14px;border-bottom:1px solid #f3f4f6;font-weight:700;font-size:13px">📂 Danh mục</div>
+            <div class="am-prod-cats-head" style="padding:12px 14px;border-bottom:1px solid #f3f4f6;font-weight:700;font-size:13px">📂 Danh mục</div>
             <div id="am-cat-list"></div>
             <div style="padding:10px 14px;border-top:1px solid #f3f4f6">
                 <button class="am-btn" data-action="new-category" style="width:100%;padding:7px;font-size:11px">+ Thêm danh mục</button>
@@ -45,8 +45,8 @@ $field = function ($label, $input, $full = false, $hint = '') {
         </div>
     </div>
 
-    <div style="flex:1">
-        <div class="am-row-between" style="margin-bottom:12px;gap:10px">
+    <div class="am-prod-main" style="flex:1;min-width:0">
+        <div class="am-row-between am-prod-toolbar" style="margin-bottom:12px;gap:10px">
             <input id="am-product-search" class="am-input" placeholder="🔍 Tìm theo tên hoặc mã sản phẩm..." style="max-width:360px">
             <select id="am-product-state" class="am-input" style="width:150px" aria-label="Lọc trạng thái đăng"><option value="">Mọi trạng thái</option><?php foreach (D::PUBLISH_STATES as $k => $l): ?><option value="<?= $k ?>"><?= $l ?></option><?php endforeach; ?></select>
             <span id="am-product-count" style="font-size:13px;color:#6b7280;margin-left:auto"></span>

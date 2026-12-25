@@ -283,35 +283,35 @@
 
     function lxKindSelect(o, kind) {
         var kinds = (o.kinds || []).concat(o.bom ? ['bom'] : []);
-        return '<td class="lx-k"><select class="am-input" data-lx-kind>' + kinds.map(function (k) {
+        return '<td class="lx-k" data-label="Loại"><select class="am-input" data-lx-kind>' + kinds.map(function (k) {
             return '<option value="' + k + '"' + (k === kind ? ' selected' : '') + '>' + LX_KINDS[k] + '</option>';
         }).join('') + '</select></td>';
     }
 
     function lxPriceCells(o) {
-        return o.price ? '<td class="lx-p"><input ' + AM.MONEY_ATTRS + ' class="am-input am-money" data-lx-price placeholder="Đơn giá"></td><td class="lx-t" data-lx-total>—</td>' : '';
+        return o.price ? '<td class="lx-p" data-label="Đơn giá (đ)"><input ' + AM.MONEY_ATTRS + ' class="am-input am-money" data-lx-price placeholder="Đơn giá"></td><td class="lx-t" data-label="Thành tiền" data-lx-total>—</td>' : '';
     }
 
     function lxItemRow(o, kind) {
         return '<tr data-lx="item" data-kind="' + kind + '">' + (lxShowKind(o) ? lxKindSelect(o, kind) : '') +
-            '<td>' + lxPicker(kind, '', '', o) + '</td>' +
-            '<td class="lx-q"><input type="number" class="am-input" data-lx-qty min="1" value="1"></td>' + lxPriceCells(o) +
+            '<td class="lx-i" data-label="Hàng">' + lxPicker(kind, '', '', o) + '</td>' +
+            '<td class="lx-q" data-label="Số lượng"><input type="number" class="am-input" data-lx-qty min="1" value="1"></td>' + lxPriceCells(o) +
             '<td class="lx-a"><button type="button" class="am-line-del" data-lx-del title="Xoá dòng">✕</button></td></tr>';
     }
 
     function lxGroupRow(o) {
         return '<tr data-lx="group" class="lx-group">' + (lxShowKind(o) ? lxKindSelect(o, 'bom') : '') +
-            '<td>' + lxPicker('product', '', '', o, o.machinesOnly ? 'Gõ tên / mã máy cần lắp...' : 'Chọn máy để lấy linh kiện theo định mức...') +
+            '<td class="lx-i" data-label="Máy">' + lxPicker('product', '', '', o, o.machinesOnly ? 'Gõ tên / mã máy cần lắp...' : 'Chọn máy để lấy linh kiện theo định mức...') +
             '<div class="lx-gnote" data-lx-gnote></div></td>' +
-            '<td class="lx-q"><input type="number" class="am-input" data-lx-qty min="1" value="1" title="Số máy"></td>' + (o.price ? '<td></td><td></td>' : '') +
+            '<td class="lx-q" data-label="Số máy"><input type="number" class="am-input" data-lx-qty min="1" value="1" title="Số máy"></td>' + (o.price ? '<td></td><td></td>' : '') +
             '<td class="lx-a"><button type="button" class="am-line-add" data-lx-sub-add title="Thêm linh kiện cho máy này">+LK</button>' +
             '<button type="button" class="am-line-del" data-lx-del title="Xoá máy và linh kiện của máy">✕</button></td></tr>';
     }
 
     function lxSubRow(o, part, per, qty, auto) {
         return '<tr data-lx="sub" class="lx-sub" data-auto="' + (auto ? 1 : 0) + '" data-per="' + (per || 0) + '">' + (lxShowKind(o) ? '<td class="lx-k lx-arrow">↳</td>' : '') +
-            '<td>' + (lxShowKind(o) ? '' : '<span class="lx-arrow">↳</span>') + lxPicker('part', part ? part.id : '', part ? part.name + ' (' + part.id + ')' : '', o) + '</td>' +
-            '<td class="lx-q"><input type="number" class="am-input" data-lx-qty min="1" value="' + (qty || 1) + '"></td>' + lxPriceCells(o) +
+            '<td class="lx-i" data-label="↳ Linh kiện">' + (lxShowKind(o) ? '' : '<span class="lx-arrow">↳</span>') + lxPicker('part', part ? part.id : '', part ? part.name + ' (' + part.id + ')' : '', o) + '</td>' +
+            '<td class="lx-q" data-label="Số lượng"><input type="number" class="am-input" data-lx-qty min="1" value="' + (qty || 1) + '"></td>' + lxPriceCells(o) +
             '<td class="lx-a"><button type="button" class="am-line-del" data-lx-del title="Xoá dòng">✕</button></td></tr>';
     }
 
